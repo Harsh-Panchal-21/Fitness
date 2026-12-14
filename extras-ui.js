@@ -1,0 +1,153 @@
+function latestTrendExercise() {
+  return [...allExerciseDefinitions(state).keys()].find(id=>recentExerciseSets(state.history,id).length)??'machine-chest';
+}
+function chartData(id) {
+  return recentExerciseSets(state.history,id).slice(0,10).reverse().map(({session,sets})=>({
+    date:session.start, count:sets.length,
+    weight:Math.max(...sets.map(set=>Number(set.weight)||0)),
+    amount:Math.max(...sets.map(set=>Number(set.amount)||0))
+  }));
+}
+function drawTrend(points,metric,unit) {
+  const plotted=points.filter(point=>point[metric]>0);
+  if (!plotted.length) return '<p class="trend-empty">No '+(metric==='weight'?'weights':unit)+' logged for this exercise yet.</p>';
+  const ceiling=Math.max(...plotted.map(point=>point[metric]));
+  const x=i=>plotted.length===1?283:52+i*463/(plotted.length-1);
+  const y=value=>119-(value/ceiling)*96;
+  const coordinate=plotted.map((point,i)=>x(i)+','+y(point[metric])).join(' ');
+  return '<div class="trend-plot"><svg viewBox="0 0 545 145" role="img" aria-label="Workout trend in '+unit+'">'+
+    '<path d="M52 23H515M52 71H515M52 119H515" stroke="#dce4f9" fill="none"/>'+
+    '<text x="44" y="28" text-anchor="end">'+ceiling+'</text><text x="44" y="124" text-anchor="end">0</text>'+
+    '<polyline points="'+coordinate+'" fill="none" stroke="#2948e6" stroke-width="4" stroke-linejoin="round"/>'+
+    plotted.map((point,i)=>'<circle cx="'+x(i)+'" cy="'+y(point[metric])+'" r="5" fill="#2948e6"><title>'+dateFormat.format(point.date)+' · '+point[metric]+' '+unit+'</title></circle>').join('')+
+    '<text x="52" y="138">'+dateFormat.format(plotted[0].date)+'</text>'+
+    (plotted.length>1?'<text x="515" y="138" text-anchor="end">'+dateFormat.format(plotted.at(-1).date)+'</text>':'')+'</svg></div>';
+}
+function trendsCard() {
+  const id=trendExercise??latestTrendExercise();
+  const definitions=allExerciseDefinitions(state);
+  const exercise=definitions.get(id);
+  const {amount,canWeight}=setType(exercise);
+  const unit=amount.toLowerCase();
+  const metric=canWeight?trendMetric:'amount';
+  const points=chartData(id);
+  return '<section class="panel feature-panel" id="exercise-trends"><div class="section-title"><h2>Exercise trends</h2></div>'+
+    '<div class="trend-controls"><label>Exercise<select id="trend-exercise">'+[...definitions].sort((a,b)=>a[1][1].localeCompare(b[1][1])).map(([key,item])=>
+      '<option value="'+key+'"'+(key===id?' selected':'')+'>'+clean(item[1])+'</option>').join('')+'</select></label>'+
+    (canWeight?'<div class="filters" aria-label="Chart metric"><button data-trend="weight" aria-pressed="'+(metric==='weight')+'">Weight</button><button data-trend="amount" aria-pressed="'+(metric==='amount')+'">'+amount+'</button></div>':'')+'</div>'+
+    '<p class="muted">'+(metric==='weight'?'Heaviest set per workout, in pounds.':'Most '+unit+' in one set per workout.')+'</p>'+
+    drawTrend(points,metric,metric==='weight'?'lb':unit)+
+    (points.length?'<div class="trend-table"><table><caption>Recent logged workouts</caption><thead><tr><th scope="col">Date</th><th scope="col">Sets</th><th scope="col">Best '+amount.toLowerCase()+'</th>'+(canWeight?'<th scope="col">Top weight</th>':'')+'</tr></thead><tbody>'+
+      points.slice(-5).reverse().map(point=>'<tr><td>'+dateFormat.format(point.date)+'</td><td>'+point.count+'</td><td>'+(point.amount||'—')+'</td>'+(canWeight?'<td>'+(point.weight?point.weight+' lb':'—')+'</td>':'')+'</tr>').join('')+'</tbody></table></div>':'')+'</section>';
+}
+function matchCard() {
+  const plan=matchSchedule(state.matches);
+  return '<section class="panel feature-panel"><div class="section-title"><h2>Cricket matches</h2><button class="quiet" data-action="matches">Manage matches</button></div>'+
+    (plan?'<p><strong>'+clean(plan.next.title)+'</strong> · '+dateFormat.format(localDate(plan.next.date))+'</p><p class="muted">'+
+      (plan.alreadyClose?'Your next match is close. Schedule the heavy leg session after it.':'Aim to finish heavy leg training by '+dateFormat.format(plan.legsBy)+'.')+'</p>':
+      '<p class="muted">Add a match to plan your heavy leg workout around it.</p>')+'</section>';
+}
+function showMatches() {
+  const matches=(state.matches??[]).map((match,index)=>({match,index})).sort((a,b)=>a.match.date.localeCompare(b.match.date));
+  modal('Cricket matches','<form id="match-form" class="match-form"><label>Match date<input name="date" type="date" required></label><label>Match name<input name="title" type="text" maxlength="80" placeholder="Cricket match"></label><button class="primary" type="submit">Add match</button></form>'+
+    '<div class="match-items">'+(matches.length?matches.map(({match,index})=>'<div><span><strong>'+clean(match.title)+'</strong><small>'+dateFormat.format(localDate(match.date))+'</small></span><button class="quiet" data-remove-match="'+index+'" aria-label="Remove '+clean(match.title)+' on '+dateFormat.format(localDate(match.date))+'">Remove</button></div>').join(''):'<p class="muted">No matches added yet.</p>')+'</div>');
+}
+function showSwap() {
+  const session=state.active;
+  const index=session.cursor??0;
+  const current=sessionDay(session).exercises[index];
+  const options=sessionVariants(session,index);
+  modal('Swap exercise','<p class="cue">Choose equipment for this exercise. Any sets you already saved stay in this workout.</p><div class="swap-options">'+
+    options.map(exercise=>'<button class="exercise-row" data-swap="'+exercise[0]+'" aria-pressed="'+(exercise[0]===current[0])+'">'+thumb(exercise)+'<span class="exercise-label"><strong>'+exercise[1]+'</strong><small>'+exercise[2]+'</small></span><span class="exercise-amount">'+(exercise[0]===current[0]?'Current':targetLabel(exercise))+'</span></button>').join('')+'</div>');
+}
+function effortControls(id) {
+  return '<div class="effort-controls"><span>How did the sets feel?</span><div class="filters" aria-label="Set effort">'+[['controlled','Controlled'],['challenging','Challenging'],['too-heavy','Too heavy']].map(([key,label])=>
+    '<button data-effort="'+key+'" aria-pressed="'+(state.active.effort?.[id]===key)+'">'+label+'</button>').join('')+'</div></div>';
+}
+function showBackup() {
+  modal('Backup and restore','<p class="cue">Download a backup of your workout history, favorites, match calendar, training schedule, and active workout. Import it here on your new phone to merge those records.</p>'+
+    '<div class="backup-actions"><button class="primary" data-action="backup-download">'+icon('download')+'Download backup</button><label>Import a backup<input id="backup-file" type="file" accept=".json,application/json" aria-label="Choose Crease Strength backup file"></label></div><p id="backup-status" class="muted" role="status"></p>');
+}
+function backupDownload() {
+  const data={format:'crease-strength-backup',version:1,history:state.history,active:state.active,favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{}};
+  downloadFile(JSON.stringify(data,null,2),'application/json','crease-strength-backup-'+dateKey(new Date())+'.json');
+}
+async function restoreFile(input) {
+  const file=input.files[0];
+  const status=dialog.querySelector('#backup-status');
+  if (!file||!status) return;
+  try {
+    const merged=mergeBackup(state,await file.text());
+    const serialized=JSON.stringify(merged.state);
+    localStorage.setItem(storageKey,serialized);
+    state=merged.state;
+    if (state.active) dayIndex=state.active.day;
+    render();
+    status.textContent='Backup merged. '+merged.imported+' workout'+(merged.imported===1?'':'s')+' added.'+
+      (merged.skippedActive?' Your current workout stayed active. Finish it and import again to resume the backup’s unfinished workout.':'');
+  } catch(error) {
+    status.textContent=error.name==='QuotaExceededError'?'Your browser does not have enough room for this backup.':error.message;
+  }
+  input.value='';
+}
+function openTrainingSchedule(day,editing=null) {
+  const existing=scheduledAdditions(state,day);
+  const edited=existing.find(exercise=>exercise[0]===editing);
+  const used=new Set(scheduledDay(state,day).exercises.map(exercise=>exercise[0]));
+  const choices=edited?[edited]:[...allExerciseDefinitions(state).values()].filter(exercise=>!used.has(exercise[0])).sort((a,b)=>a[1].localeCompare(b[1]));
+  const initial=choices[0]??null;
+  const title=(edited?'Edit exercise':'Add exercise')+' · Day '+(day+1);
+  modal(title,'<p class="cue">'+planetFitnessDays[day].name+' · Changes apply the next time you start this day.</p>'+
+    '<form id="training-exercise-form" class="schedule-form" data-schedule-day="'+day+'"'+(edited?' data-editing="'+edited[0]+'"':'')+'>'+
+    '<label>Exercise<select name="exercise" id="training-exercise-picker">'+choices.map(exercise=>'<option value="'+exercise[0]+'">'+clean(exercise[1])+'</option>').join('')+
+    (edited?'':'<option value="custom">Create a custom exercise</option>')+'</select></label>'+
+    '<div class="schedule-custom" data-custom-fields'+(initial?' hidden':'')+'><label>Exercise name<input name="exerciseName" maxlength="80" autocomplete="off"></label>'+
+    '<label>Equipment (optional)<input name="equipment" maxlength="80" autocomplete="off"></label>'+
+    '<label>Form notes (optional)<textarea name="guidance" maxlength="240" rows="2"></textarea></label></div>'+
+    '<div class="schedule-dose"><label>Sets<input name="sets" type="number" min="1" max="20" required value="'+(initial?.[3]??2)+'" inputmode="numeric"></label>'+
+    '<label><span data-target-label>'+scheduleTargetName(initial)+'</span><input name="target" maxlength="7" required value="'+(initial?.[4]??'10')+'"></label></div>'+
+    '<p role="status" class="muted" id="training-schedule-status"></p><button class="primary" type="submit">'+(edited?'Save changes':'Add to Day '+(day+1))+'</button></form>'+
+    (existing.length?'<h3 class="schedule-list-title">Added exercises</h3><div class="schedule-list">'+existing.map(exercise=>'<div class="schedule-item"><span><strong>'+clean(exercise[1])+'</strong><small>'+exercise[3]+' × '+targetLabel(exercise)+'</small></span>'+
+      '<div><button class="quiet" data-schedule-edit="'+exercise[0]+'" data-schedule-day="'+day+'">Edit</button> <button class="quiet" data-schedule-remove="'+exercise[0]+'" data-schedule-day="'+day+'">Remove</button></div></div>').join('')+'</div>':''));
+}
+function scheduleTargetName(exercise) {
+  if (exercise?.[5]==='meters') return 'Meters per set';
+  if (exercise?.[5].startsWith('sec')) return 'Seconds per side';
+  if (exercise?.[5].startsWith('each')) return 'Reps per side';
+  return 'Reps per set';
+}
+function syncSchedulePicker(select) {
+  const form=select.form;
+  const exercise=allExerciseDefinitions(state).get(select.value);
+  const custom=select.value==='custom';
+  form.querySelector('[data-custom-fields]').hidden=!custom;
+  form.elements.exerciseName.required=custom;
+  form.elements.sets.value=exercise?.[3]??2;
+  form.elements.target.value=exercise?.[4]??'10';
+  form.querySelector('[data-target-label]').textContent=scheduleTargetName(exercise);
+  form.querySelector('#training-schedule-status').textContent='';
+}
+function submitTrainingExercise(form) {
+  const day=Number(form.dataset.scheduleDay);
+  const existing=scheduledAdditions(state,day);
+  const editing=form.dataset.editing;
+  const data=new FormData(form);
+  const selected=data.get('exercise');
+  const status=form.querySelector('#training-schedule-status');
+  try {
+    const sets=exerciseSets(data.get('sets'));
+    const target=prescription(data.get('target'));
+    const known=editing?existing.find(exercise=>exercise[0]===editing):allExerciseDefinitions(state).get(selected);
+    const exercise=known?[known[0],known[1],known[2],sets,target,known[5],known[6]]:
+      customExercise('custom-'+crypto.randomUUID(),data.get('exerciseName'),data.get('equipment'),sets,target,data.get('guidance'));
+    if (!editing&&scheduledDay(state,day).exercises.some(item=>item[0]===exercise[0])) throw new Error('That exercise is already on this day.');
+    state.trainingAdditions??={};
+    state.trainingAdditions[day]=editing?existing.map(item=>item[0]===editing?exercise:item):[...existing,exercise];
+    persist();
+    render();
+    openTrainingSchedule(day);
+    dialog.querySelector('#training-schedule-status').textContent=editing?'Exercise updated.':'Exercise added.';
+  } catch(error) {
+    status.textContent=error.message;
+  }
+}

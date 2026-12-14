@@ -1,0 +1,154 @@
+const alternativeExercises = [
+  ['machine-row','Seated row machine','Chest-supported row machine',3,'8–12','reps','Adjust the seat and chest pad so you can reach the handles with a slight forward reach. Keep your chest on the pad, pull toward your lower ribs, then return slowly.']
+];
+const swapOptions = {
+  'machine-chest':['bench'],
+  'seated-row':['machine-row','chest-row'],
+  'seated-calf':['calf'],
+  leg:['goblet'],
+  'machine-incline':['incline'],
+  'single-row':['machine-row','chest-row'],
+  'machine-row':['seated-row','chest-row']
+};
+
+const exerciseDefinitions = new Map([...originalDays,...planetFitnessDays]
+  .flatMap(day=>day.exercises).concat(alternativeExercises).map(exercise=>[exercise[0],exercise]));
+
+function baseSessionDay(session) {
+  const day=programDays(session.version)[session.day];
+  if (!session.additions?.length) return day;
+  return {...day,exercises:[...day.exercises,...session.additions]};
+}
+function plannedOptions(exercise) {
+  return [exercise,...(swapOptions[exercise[0]]??[]).map(id=>{
+    const alternative=[...exerciseDefinitions.get(id)];
+    // Keep the planned number of working sets, and use the variation's rep target.
+    alternative[3]=exercise[3];
+    return alternative;
+  })];
+}
+function sessionVariants(session,index) {
+  const exercises=baseSessionDay(session).exercises;
+  const used=new Set(exercises.map(exercise=>exercise[0]));
+  for (const earlier of exercises.slice(0,index)) {
+    for (const option of swapOptions[earlier[0]]??[]) used.add(option);
+  }
+  const [base,...options]=plannedOptions(exercises[index]);
+  return [base,...options.filter(exercise=>!used.has(exercise[0]))];
+}
+function savedSets(session,id) {
+  return (session.sets[id]??[]).filter(set=>set?.done);
+}
+function sessionSlotDone(session,index) {
+  return sessionVariants(session,index).reduce((count,exercise)=>count+savedSets(session,exercise[0]).length,0);
+}
+function sessionLogExercises(session) {
+  return baseSessionDay(session).exercises.flatMap((base,index)=>
+    sessionVariants(session,index).filter(exercise=>exercise[0]===(session.swaps?.[index]??base[0])||savedSets(session,exercise[0]).length));
+}
+function recentExerciseSets(history,id) {
+  return history.map(session=>({session,sets:savedSets(session,id)})).filter(item=>item.sets.length);
+}
+function weightSuggestion(history,exercise) {
+  const [id,,,target,range]=exercise;
+  if (['sprint','plank','jump','throw','vertical'].includes(id)) return '';
+  const last=recentExerciseSets(history,id).find(item=>item.sets.some(set=>Number(set.weight)>0));
+  if (!last) return null;
+  const weight=Number(last.sets.find(set=>Number(set.weight)>0).weight);
+  const planned=sessionLogExercises(last.session).find(item=>item[0]===id);
+  const top=Number(range.split('–').at(-1));
+  const effort=last.session.effort?.[id];
+  if (effort==='too-heavy') return {message:'Try a lighter setting than '+weight+' lb. Last time you marked it too heavy.',weight:null};
+  if (effort==='controlled'&&planned&&last.sets.length>=target&&last.sets.length>=planned[3]&&last.sets.every(set=>Number(set.weight)===weight&&Number(set.amount)>=top)) {
+    return {message:'Try the next small increase above '+weight+' lb. You reached the rep target on every set and marked the weight controlled.',weight:null};
+  }
+  return {message:'Start around '+weight+' lb, your last logged working weight.',weight};
+}
+function dateKey(date) {
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+}
+function localDate(key) {
+  const [year,month,day]=key.split('-').map(Number);
+  return new Date(year,month-1,day);
+}
+function validDateKey(value) {
+  return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&dateKey(localDate(value))===value;
+}
+function matchSchedule(matches,today=new Date()) {
+  const next=(matches??[]).filter(match=>match.date>=dateKey(today)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  if (!next) return null;
+  const legsBy=localDate(next.date);
+  legsBy.setDate(legsBy.getDate()-3);
+  return {next,legsBy,alreadyClose:dateKey(legsBy)<dateKey(today)};
+}
+function backupMatch(match) {
+  if (!match||!validDateKey(match.date)||typeof match.title!=='string'||!match.title.trim()||match.title.length>80) throw new Error('The backup contains an invalid match.');
+  return {date:match.date,title:match.title.trim()};
+}
+function backupSession(value,finished) {
+  if (!value||!Number.isInteger(value.day)||!planetFitnessDays[value.day]||!Number.isFinite(value.start)||value.start<0||value.start>8640000000000000||
+    (value.version!==undefined&&value.version!==2&&value.version!==programVersion)||
+    (finished&&(!Number.isFinite(value.end)||value.end<value.start||value.end>8640000000000000))) throw new Error('The backup contains an invalid workout.');
+  const session={day:value.day,version:value.version,start:value.start,sets:{}};
+  session.additions=normalizeAdditions(value.additions??[],programDays(value.version)[value.day].exercises);
+  const day=baseSessionDay(session);
+  const allowed=new Map(day.exercises.flatMap((_,index)=>sessionVariants(session,index)).map(exercise=>[exercise[0],exercise]));
+  if (!value.sets||typeof value.sets!=='object'||Array.isArray(value.sets)) throw new Error('The backup is missing exercise sets.');
+  for (const [id,sets] of Object.entries(value.sets)) {
+    if (!allowed.has(id)||!Array.isArray(sets)||sets.length>allowed.get(id)[3]) throw new Error('The backup contains an invalid exercise.');
+    session.sets[id]=sets.map(set=>{
+      if (set===null) return null;
+      if (!set||typeof set.done!=='boolean') throw new Error('The backup contains an invalid set.');
+      const numeric=(entry,max)=>{
+        if (entry===''||entry===undefined) return '';
+        if (!['number','string'].includes(typeof entry)||!String(entry).trim()||!Number.isFinite(Number(entry))||Number(entry)<0||Number(entry)>max) throw new Error('The backup contains an invalid set value.');
+        return String(Number(entry));
+      };
+      return {amount:numeric(set.amount,999),weight:numeric(set.weight,9999),done:set.done};
+    });
+  }
+  session.swaps={};
+  for (const [index,id] of Object.entries(value.swaps??{})) {
+    if (!day.exercises[index]||!sessionVariants(session,Number(index)).some(exercise=>exercise[0]===id)) throw new Error('The backup contains an invalid substitution.');
+    session.swaps[index]=id;
+  }
+  session.effort={};
+  for (const [id,effort] of Object.entries(value.effort??{})) {
+    if (!allowed.has(id)||!['controlled','challenging','too-heavy'].includes(effort)) throw new Error('The backup contains an invalid effort rating.');
+    session.effort[id]=effort;
+  }
+  if (finished) return {...session,end:value.end,notes:typeof value.notes==='string'?value.notes.slice(0,500):''};
+  const cursor=Number.isInteger(value.cursor)&&day.exercises[value.cursor]?value.cursor:0;
+  return {...session,cursor,restUntil:0};
+}
+function mergeBackup(current,raw) {
+  const backup=JSON.parse(raw);
+  if (backup?.format!=='crease-strength-backup'||backup.version!==1||!Array.isArray(backup.history)||!Array.isArray(backup.matches)||!Array.isArray(backup.favorites)) {
+    throw new Error('Choose a Crease Strength JSON backup.');
+  }
+  const key=session=>session.start+'-'+session.day;
+  const history=new Map(current.history.map(session=>[key(session),session]));
+  for (const saved of backup.history) {
+    const session=backupSession(saved,true);
+    if (!history.has(key(session))&&(!current.active||key(current.active)!==key(session))) history.set(key(session),session);
+  }
+  const active=backup.active?backupSession(backup.active,false):null;
+  const matches=new Map((current.matches??[]).map(match=>[match.date+' '+match.title,match]));
+  for (const saved of backup.matches) {
+    const match=backupMatch(saved);
+    matches.set(match.date+' '+match.title,match);
+  }
+  const trainingAdditions=mergeTrainingAdditions(current,backup.trainingAdditions);
+  const canRestoreActive=active&&!current.active&&!history.has(key(active));
+  const merged={...current,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],trainingAdditions};
+  const known=allExerciseDefinitions(merged);
+  const favorites=new Set(current.favorites??[]);
+  for (const id of backup.favorites) {
+    if (known.has(id)) favorites.add(id);
+  }
+  return {
+    imported:history.size-current.history.length,
+    skippedActive:Boolean(active&&!canRestoreActive&&current.active&&key(active)!==key(current.active)),
+    state:{...merged,favorites:[...favorites]}
+  };
+}
