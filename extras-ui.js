@@ -5,7 +5,8 @@ function chartData(id) {
   return recentExerciseSets(state.history,id).slice(0,10).reverse().map(({session,sets})=>({
     date:session.start, count:sets.length,
     weight:Math.max(...sets.map(set=>Number(set.weight)||0)),
-    amount:Math.max(...sets.map(set=>Number(set.amount)||0))
+    amount:Math.max(...sets.map(set=>Number(set.amount)||0)),
+    distance:id==='treadmill'?sets[0]?.distance:''
   }));
 }
 function drawTrend(points,metric,unit) {
@@ -30,27 +31,30 @@ function trendsCard() {
   const {amount,canWeight}=setType(exercise);
   const unit=amount.toLowerCase();
   const metric=canWeight?trendMetric:'amount';
+  const treadmill=id==='treadmill';
   const points=chartData(id);
   return '<section class="panel feature-panel" id="exercise-trends"><div class="section-title"><h2>Exercise trends</h2></div>'+
     '<div class="trend-controls"><label>Exercise<select id="trend-exercise">'+[...definitions].sort((a,b)=>a[1][1].localeCompare(b[1][1])).map(([key,item])=>
       '<option value="'+key+'"'+(key===id?' selected':'')+'>'+clean(item[1])+'</option>').join('')+'</select></label>'+
     (canWeight?'<div class="filters" aria-label="Chart metric"><button data-trend="weight" aria-pressed="'+(metric==='weight')+'">Weight</button><button data-trend="amount" aria-pressed="'+(metric==='amount')+'">'+amount+'</button></div>':'')+'</div>'+
-    '<p class="muted">'+(metric==='weight'?'Heaviest set per workout, in pounds.':'Most '+unit+' in one set per workout.')+'</p>'+
+    '<p class="muted">'+(treadmill?'Logged treadmill duration per workout.':metric==='weight'?'Heaviest set per workout, in pounds.':'Most '+unit+' in one set per workout.')+'</p>'+
     drawTrend(points,metric,metric==='weight'?'lb':unit)+
-    (points.length?'<div class="trend-table"><table><caption>Recent logged workouts</caption><thead><tr><th scope="col">Date</th><th scope="col">Sets</th><th scope="col">Best '+amount.toLowerCase()+'</th>'+(canWeight?'<th scope="col">Top weight</th>':'')+'</tr></thead><tbody>'+
-      points.slice(-5).reverse().map(point=>'<tr><td>'+dateFormat.format(point.date)+'</td><td>'+point.count+'</td><td>'+(point.amount||'—')+'</td>'+(canWeight?'<td>'+(point.weight?point.weight+' lb':'—')+'</td>':'')+'</tr>').join('')+'</tbody></table></div>':'')+'</section>';
+    (points.length?'<div class="trend-table"><table><caption>Recent logged workouts</caption><thead><tr><th scope="col">Date</th>'+
+      (treadmill?'<th scope="col">Duration</th><th scope="col">Distance (mi)</th><th scope="col">Pace</th>':'<th scope="col">Sets</th><th scope="col">Best '+unit+'</th>'+(canWeight?'<th scope="col">Top weight</th>':''))+'</tr></thead><tbody>'+
+      points.slice(-5).reverse().map(point=>'<tr><td>'+dateFormat.format(point.date)+'</td>'+
+        (treadmill?'<td>'+clock(point.amount*1000)+'</td><td>'+clean(point.distance||'—')+'</td><td>'+(treadmillPace(point.amount,point.distance)||'—')+'</td>':'<td>'+point.count+'</td><td>'+(point.amount||'—')+'</td>'+(canWeight?'<td>'+(point.weight?point.weight+' lb':'—')+'</td>':''))+'</tr>').join('')+'</tbody></table></div>':'')+'</section>';
 }
 function matchCard() {
   const plan=matchSchedule(state.matches);
-  return '<section class="panel feature-panel"><div class="section-title"><h2>Cricket matches</h2><button class="quiet" data-action="matches">Manage matches</button></div>'+
-    (plan?'<p><strong>'+clean(plan.next.title)+'</strong> · '+dateFormat.format(localDate(plan.next.date))+'</p><p class="muted">'+
+  return '<section class="panel feature-panel"><div class="section-title"><h2>Sports calendar</h2><button class="quiet" data-action="matches">Manage schedule</button></div>'+
+    (plan?'<p><strong>'+sportName(plan.next)+' · '+clean(plan.next.title)+'</strong> · '+dateFormat.format(localDate(plan.next.date))+'</p><p class="muted">'+
       (plan.alreadyClose?'Your next match is close. Schedule the heavy leg session after it.':'Aim to finish heavy leg training by '+dateFormat.format(plan.legsBy)+'.')+'</p>':
-      '<p class="muted">Add a match to plan your heavy leg workout around it.</p>')+'</section>';
+      '<p class="muted">Add cricket and pickleball dates to plan your gym workouts.</p>')+'</section>';
 }
 function showMatches() {
   const matches=(state.matches??[]).map((match,index)=>({match,index})).sort((a,b)=>a.match.date.localeCompare(b.match.date));
-  modal('Cricket matches','<form id="match-form" class="match-form"><label>Match date<input name="date" type="date" required></label><label>Match name<input name="title" type="text" maxlength="80" placeholder="Cricket match"></label><button class="primary" type="submit">Add match</button></form>'+
-    '<div class="match-items">'+(matches.length?matches.map(({match,index})=>'<div><span><strong>'+clean(match.title)+'</strong><small>'+dateFormat.format(localDate(match.date))+'</small></span><button class="quiet" data-remove-match="'+index+'" aria-label="Remove '+clean(match.title)+' on '+dateFormat.format(localDate(match.date))+'">Remove</button></div>').join(''):'<p class="muted">No matches added yet.</p>')+'</div>');
+  modal('Sports calendar','<form id="match-form" class="match-form"><label>Sport<select name="sport"><option value="cricket">Cricket</option><option value="pickleball">Pickleball</option></select></label><label>Date<input name="date" type="date" required></label><label>Event name<input name="title" type="text" maxlength="80" placeholder="Optional"></label><button class="primary" type="submit">Add event</button></form>'+
+    '<div class="match-items">'+(matches.length?matches.map(({match,index})=>'<div><span><strong>'+sportName(match)+' · '+clean(match.title)+'</strong><small>'+dateFormat.format(localDate(match.date))+'</small></span><button class="quiet" data-remove-match="'+index+'" aria-label="Remove '+clean(match.title)+' on '+dateFormat.format(localDate(match.date))+'">Remove</button></div>').join(''):'<p class="muted">No events added yet.</p>')+'</div>');
 }
 function showSwap() {
   const session=state.active;
@@ -65,11 +69,12 @@ function effortControls(id) {
     '<button data-effort="'+key+'" aria-pressed="'+(state.active.effort?.[id]===key)+'">'+label+'</button>').join('')+'</div></div>';
 }
 function showBackup() {
-  modal('Backup and restore','<p class="cue">Download a backup of your workout history, favorites, match calendar, training schedule, and active workout. Import it here on your new phone to merge those records.</p>'+
+  modal('Backup and restore','<p class="cue">Download a backup of your workout history, favorites, match calendar, training schedule, treadmill settings, and active workout. Import it here on your new phone to merge those records.</p>'+
     '<div class="backup-actions"><button class="primary" data-action="backup-download">'+icon('download')+'Download backup</button><label>Import a backup<input id="backup-file" type="file" accept=".json,application/json" aria-label="Choose Crease Strength backup file"></label></div><p id="backup-status" class="muted" role="status"></p>');
 }
 function backupDownload() {
-  const data={format:'crease-strength-backup',version:1,history:state.history,active:state.active,favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{}};
+  const active=state.active?.treadmillTimer?{...state.active,treadmillTimer:{...state.active.treadmillTimer,elapsed:treadmillElapsed(state.active.treadmillTimer),since:null}}:state.active;
+  const data={format:'crease-strength-backup',version:1,history:state.history,active,favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness};
   downloadFile(JSON.stringify(data,null,2),'application/json','crease-strength-backup-'+dateKey(new Date())+'.json');
 }
 async function restoreFile(input) {

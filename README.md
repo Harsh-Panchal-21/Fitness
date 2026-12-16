@@ -1,38 +1,36 @@
-# Crease Strength
+# Crease Strength Trainer
 
-This is the standalone source for the three-day Planet Fitness cricket training app, exported from the published app. It includes the workout planner, guided set logging, exercise photos and videos, machine swaps, exercise trends, match calendar, and JSON backup and restore.
+The website includes a cricket and pickleball calendar, a suggested workout on the Training page, full and 30-minute gym plans, one-handed workout controls, automatic rest, workout recaps, set comparisons, treadmill tracking, and optional device sync.
 
 ## Run locally
 
-Unzip the archive. In a terminal, open the `crease-strength` folder and run:
+Unzip the archive. In a terminal inside the `crease-strength` folder, run `python3 sync.cgi serve` and open [localhost:8080](http://localhost:8080). Use `py sync.cgi serve` on Windows if that is your Python command. The local preview listens only on your computer.
 
-```sh
-python3 -m http.server 8080
-```
+## Use the training dashboard
 
-Open [localhost:8080](http://localhost:8080/) on that computer. On Windows, use `py -m http.server 8080` if the `python3` command is unavailable.
+- Add cricket matches, pickleball games, or practice dates under **Calendar** on Training or **Sports calendar** in the desktop sidebar. The suggested gym session leaves the heavy leg day out of its suggestions within two days of a scheduled sport event.
+- Pick **30-minute plan** on the Training page for a shorter session. Its set count and exercise list are saved with that workout. Actual workout length depends on your pace.
+- Set **Automatic rest** on a strength exercise. On phones, **Save set** and **Next exercise** stay within reach. Enter reps for the set before saving it from the bottom controls.
+- After you log a set, the comparison shows what you did for that set last time. At the end of the workout, the recap shows duration, sets, treadmill time and pace when available, and personal bests.
 
-## Host the app
+## Upload to DreamHost and connect two devices
 
-Upload the contents of `crease-strength` to the web root or an HTTPS subfolder on a static web host. Keep the script files, `sw.js`, `manifest.webmanifest`, and the `media/` folder together. For DreamHost, use your domain's web directory. The app runs as static HTML, CSS, and JavaScript with no build step, database, or API key.
+1. Upload the contents of `crease-strength` to the domain's web directory and enable HTTPS. Keep the relative paths together. The website files also run on a static host.
+2. To enable sync, open your DreamHost shell in the directory that contains `sync.cgi`. Run `chmod 755 sync.cgi`, then run `python3 sync.cgi create-key`. The command prints a private key. If your server uses another Python path, update the first line of `sync.cgi` to match it.
+3. Open the new HTTPS site on both devices. Use **Device sync** in the desktop sidebar or on the Progress screen and enter the same key on each device. You can also select **Sync now**. If both devices have local changes, **Merge and sync** combines their saved workout histories and keeps settings from the device initiating the merge where both have settings.
 
-On iPhone, open your hosted HTTPS address in Safari, tap **Share**, then **Add to Home Screen**. The exercise videos use YouTube and need an internet connection. Equipment photos and animations are included in the app. Image and video credits appear on the exercise screens.
+The sync database is created under `~/.crease-strength/`, outside the web directory. Sync covers saved workouts, preferences, favorites, and scheduled training and sport events. A workout in progress stays on the device where it started. The static website and local logging work without a connected device.
 
-The original site's ChatGPT sign-in is provided by its hosting platform. Configure access controls on your hosting service if you want your copy to be private.
+[DreamHost Python CGI setup](https://help.dreamhost.com/hc/en-us/articles/216128557-Guidelines-for-setting-up-a-Python-file-at-DreamHost)
 
-## Move your workout history
+## Move existing data
 
-History and settings are saved in the browser for each website address. On the original site, open **Progress → Backup and restore → Download backup**. On your hosted copy, use the same screen to import that JSON file. This source archive contains the app and its assets.
+Download a JSON backup from **Progress → Backup and restore** on your old site. Import it on the updated site before pairing your second device. Existing Crease Strength backups work with this release.
 
-## Main files
+On iPhone, open the hosted HTTPS site in Safari and choose **Share → Add to Home Screen**. Equipment videos use YouTube.
 
-| File | What it controls |
-| --- | --- |
-| `index.html` and `style.css` | App structure and visual layout |
-| `program.js` | The training days, exercise instructions, sets, and reps |
-| `app.js` | Guided workouts, logging, navigation, rest timer, and history |
-| `schedule.js` | Custom exercises and training-day additions |
-| `extras.js` and `extras-ui.js` | Progression, swaps, matches, charts, and backup |
-| `equipment.js`, `demos.js`, and `videos.js` | Photo credits, animated illustrations, and YouTube references |
-| `manifest.webmanifest` and `sw.js` | Home Screen installation and offline app files |
-| `media/` | Equipment photos, header image, and app icons |
+## Trainer dashboard
+
+Open **Training → Set up training** to choose your main goal, target gym days, and typical session length. Use the readiness check on the Training page before you start. A 30-minute preference or low-energy check-in selects the shorter routine. The planner considers your saved training this week and the next cricket or pickleball date. You can choose any day manually.
+
+The workout screen includes a warm-up checklist and exercise cues. At checkout, you can add a session rating. Your training preferences, daily check-in, and saved session ratings travel with backups and device sync. An in-progress warm-up checklist stays with your active workout and its local backup.

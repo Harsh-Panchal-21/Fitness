@@ -25,7 +25,7 @@ const originalDays = [
   ]}
 ];
 
-const programVersion = 3;
+const programVersion = 4;
 const previousFitnessDays = [
   {...originalDays[0], guidance:'Start with a light warm-up set on the chest press and row. For working sets, leave about two good reps in reserve. Rest 60–90 seconds, or up to two minutes on heavier sets.', exercises:[
     ['machine-chest','Machine chest press','Chest press machine',3,'8–10','reps','Set the seat so the handles start around mid-chest. Keep your back against the pad and feet flat. Press forward smoothly, then bring the handles back under control. Use a dumbbell bench press if the machine is busy.'],
@@ -46,7 +46,7 @@ const previousFitnessDays = [
   ]}
 ];
 
-const planetFitnessDays = [
+const strengthFitnessDays = [
   {...previousFitnessDays[0], muscles:['Chest','Back','Shoulders','Biceps','Triceps','Core'], exercises:[
     ...previousFitnessDays[0].exercises.slice(0,5),
     ['cable-curl','Standing cable biceps curl','Cable tower · Straight bar',2,'10–12','reps','Set the pulley low and clip on a straight bar. Keep your upper arms by your sides and curl the bar up without rocking backward. Lower it slowly until your arms are straight.'],
@@ -66,8 +66,25 @@ const planetFitnessDays = [
   ]}
 ];
 
+const treadmillWalk = [
+  'treadmill','Treadmill walk','Treadmill',1,'8','minutes',
+  'Clip on the treadmill safety key if available and start at an easy walking pace. Use the treadmill controls for speed and incline. Start the app timer when you begin walking and tap Save time when you finish.'
+];
+const planetFitnessDays = [
+  {...strengthFitnessDays[0],exercises:[
+    [...treadmillWalk,'Warm-up'],...strengthFitnessDays[0].exercises
+  ]},
+  {...strengthFitnessDays[1],exercises:[
+    ...strengthFitnessDays[1].exercises,[...treadmillWalk,'Easy cooldown']
+  ]},
+  {...strengthFitnessDays[2],exercises:[
+    ...strengthFitnessDays[2].exercises,[...treadmillWalk.slice(0,4),'10',...treadmillWalk.slice(5),'Easy finish']
+  ]}
+];
+
 function programDays(version) {
   if (version===programVersion) return planetFitnessDays;
+  if (version===3) return strengthFitnessDays;
   if (version===2) return previousFitnessDays;
   return originalDays;
 }

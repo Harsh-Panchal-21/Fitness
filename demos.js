@@ -1,6 +1,11 @@
 // Side-view teaching poses: head, shoulder, elbow, hand, hip, knee, foot;
 // the final four points give the far arm and leg a separate silhouette.
 const poses = {
+  treadmill: [
+    [149,53, 147,78, 135,101, 149,108, 146,117, 127,138, 117,157, 161,100,154,119, 166,135,181,155],
+    [150,50, 149,76, 163,95, 169,86, 147,114, 162,135, 177,156, 135,98,141,113, 128,140,118,157],
+    [149,53, 147,78, 135,101, 149,108, 146,117, 127,138, 117,157, 161,100,154,119, 166,135,181,155]
+  ],
   'machine-chest': [
     [117,50, 119,77, 113,100, 142,84, 123,125, 168,126, 172,165, 122,108,149,89, 178,133,185,165],
     [117,50, 119,77, 153,85, 181,86, 123,125, 168,126, 172,165, 158,91,190,91, 178,133,185,165]
@@ -135,6 +140,8 @@ function equipment(id, p, progress) {
   const steel = '#778ab5', pad = '#465986';
   const floorLeg = (x,y) => line([x,y],[x,170],steel,5);
   const bench = (x,y,w) => floorLeg(x+8,y)+floorLeg(x+w-8,y)+rect(x,y,w,8,pad);
+  if (id==='treadmill') return rect(80,161,148,9,pad)+line([211,159],[220,90],steel,6)+
+    line([220,90],[187,97],steel,5)+line([207,87],[231,83],pad,8);
   if (id === 'machine-chest' || id === 'machine-incline') {
     const inclined = id === 'machine-incline';
     const pivot = inclined ? [202,23] : [205,48];

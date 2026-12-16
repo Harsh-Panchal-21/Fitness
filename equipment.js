@@ -1,4 +1,9 @@
 const equipmentPhotos = {
+  treadmill: {
+    alt:'Planet Fitness treadmills with a running belt, handrails, and a console',
+    source:'The Art of Manliness',
+    url:'https://www.artofmanliness.com/health-fitness/fitness/can-you-get-jacked-at-planet-fitness/'
+  },
   chest: {
     alt:'Purple seated chest press with a tall back pad and two chest-height handles',
     source:'The Art of Manliness',
@@ -62,6 +67,7 @@ const equipmentPhotos = {
 };
 
 const equipmentGuide = {
+  treadmill: ['treadmill','Look for a long moving belt, handrails, and a speed console. Use the Start and Stop buttons on the machine itself.'],
   'machine-chest': ['chest','Look for “Chest Press,” an upright seat and two handles level with the middle of your chest.'],
   'machine-row': ['machine-row','Look for “Seated Row.” Use a station with a chest pad in front of the seat.'],
   'seated-row': ['row','Look for “Low Row” or “Seated Cable Row.” Use the low pulley, footplates, and a close-grip V handle.'],

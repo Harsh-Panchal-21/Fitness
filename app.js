@@ -66,7 +66,7 @@ function clean(value) {
   return String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function persist() {
-  try { localStorage.setItem(storageKey,JSON.stringify(state)); }
+  try { localStorage.setItem(storageKey,JSON.stringify(state)); scheduleSync(); }
   catch {
     storageWarning=true;
     toast('Your browser could not save this change. Keep this tab open.');
@@ -123,7 +123,11 @@ function personalBests() {
   return [...best.values()].sort((first,second)=>second.date-first.date);
 }
 function targetLabel(exercise) {
+  if (exercise[0]==='treadmill') return treadmillTarget(exercise);
   return exercise[4]+' '+(exercise[5].startsWith('each') ? 'reps '+exercise[5] : exercise[5]);
+}
+function exerciseDose(exercise) {
+  return exercise[0]==='treadmill'?treadmillTarget(exercise):exercise[3]+' × '+targetLabel(exercise);
 }
 function thumb(exercise) {
   if (!exerciseDefinitions.has(exercise[0])) return '<span class="thumb custom-thumb" aria-hidden="true">'+icon('training')+'</span>';
@@ -199,9 +203,9 @@ function activityCalendar() {
       const sessions=sessionsBetween(date,dates[i+1]);
       const sets=sessions.reduce((sum,s)=>sum+counts(s).done,0);
       const matches=(state.matches??[]).filter(match=>match.date===dateKey(date));
-      return '<button class="activity-day'+(sessions.length?' has-workout':'')+(matches.length?' has-match':'')+'" data-history-date="'+(+date)+'" aria-pressed="'+(historyDate===+date)+'" aria-label="'+dateFormat.format(date)+', '+sessions.length+' sessions, '+sets+' sets'+(matches.length?', '+matches.length+' cricket match'+(matches.length===1?'':'es'):'')+'"'+(today.toDateString()===date.toDateString()?' aria-current="date"':'')+'><span>'+dayFormat.format(date)+'</span><strong>'+date.getDate()+'</strong><small>'+(matches.length?'Match':sessions.length?sets+' sets':'—')+'</small></button>';
+      return '<button class="activity-day'+(sessions.length?' has-workout':'')+(matches.length?' has-match':'')+'" data-history-date="'+(+date)+'" aria-pressed="'+(historyDate===+date)+'" aria-label="'+dateFormat.format(date)+', '+sessions.length+' sessions, '+sets+' sets'+(matches.length?', '+matches.length+' sports event'+(matches.length===1?'':'s'):'')+'"'+(today.toDateString()===date.toDateString()?' aria-current="date"':'')+'><span>'+dayFormat.format(date)+'</span><strong>'+date.getDate()+'</strong><small>'+(matches.length?matches.some(event=>event.sport==='pickleball')?'Play':'Match':sessions.length?sets+' sets':'—')+'</small></button>';
     }).join('')+'</div>'+
-    (selectedMatches.length?'<p class="selected-matches">'+selectedMatches.map(match=>clean(match.title)).join(' · ')+'</p>':'')+'</section>';
+    (selectedMatches.length?'<p class="selected-matches">'+selectedMatches.map(match=>sportName(match)+' · '+clean(match.title)).join(' · ')+'</p>':'')+'</section>';
 }
 function recordsCard() {
   const records=personalBests();
@@ -215,25 +219,29 @@ function training() {
   const mine=active?.day===dayIndex;
   const setCount=mine?counts(active):null;
   const heroAction=active ? ['resume','Resume workout','play'] : ['checkin','Start workout','play'];
-  return '<div class="hero-grid"><section class="hero"><div class="hero-content"><div class="eyebrow hero-date">'+icon('calendar')+clean(dateFormat.format(new Date()))+'</div>'+
-    '<h1>Cricket<br><em>Strength</em></h1><p>Day '+(dayIndex+1)+' · '+day.name+'</p>'+
-    '<button class="primary" data-action="'+heroAction[0]+'">'+icon(heroAction[2])+heroAction[1]+'</button>'+
-    (active?'<span class="elapsed hero-elapsed" data-elapsed>'+clock(Date.now()-active.start)+'</span>':'')+'</div></section>'+weeklyCard()+'</div>'+
+  const featureDay=active ? sessionDay(active) : day;
+  return '<header class="dashboard-heading"><div><h1>Training</h1><p>Your strength plan and sports schedule</p></div>'+
+    '<div class="dashboard-tools"><span class="dashboard-date">'+icon('calendar')+clean(dateFormat.format(new Date()))+'</span><button class="quiet dashboard-calendar" data-action="matches">'+icon('calendar')+'Calendar</button></div></header>'+
+    '<div class="hero-grid"><section class="hero" aria-labelledby="featured-workout"><div class="hero-content">'+
+    '<p class="eyebrow hero-date">'+(active?'Workout in progress':'Planet Fitness program')+'</p>'+
+    '<h2 id="featured-workout">'+clean(featureDay.name)+'</h2><p>Day '+((active?.day??dayIndex)+1)+' · '+featureDay.exercises.length+' exercises</p>'+
+    '<div class="hero-actions"><button class="primary" data-action="'+heroAction[0]+'">'+icon(heroAction[2])+heroAction[1]+'</button>'+
+    (!active?'<button class="secondary hero-express" data-express-day="'+dayIndex+'">30-minute plan</button>':'<span class="elapsed hero-elapsed" data-elapsed>'+clock(Date.now()-active.start)+'</span>')+'</div></div></section>'+trainerCard()+'</div>'+
     '<section class="program"><div class="section-title"><h2>Training program</h2><span>'+(active && active.version !== programVersion ? 'Earlier plan in progress' : 'Planet Fitness · 3 days')+'</span></div><div class="day-grid">'+days.map((d,i)=>
-      '<button class="day-card '+(i===dayIndex?'selected':'')+'" data-day="'+i+'" aria-pressed="'+(i===dayIndex)+'"><span class="day-icon">'+icon(d.icon)+'</span><span><small>DAY '+(i+1)+' · '+d.focus.toUpperCase()+'</small><strong>'+d.short+'</strong></span>'+(active?.day===i?'<span class="live-dot" aria-label="Active session"></span>':'')+'</button>').join('')+'</div></section>'+
-    '<div class="details-grid"><section><div class="section-title exercise-title"><div><h2>'+day.name+'</h2><p class="muted plan-count">'+(mine?setCount.done+' / '+setCount.total+' sets':day.exercises.length+' exercises')+'</p></div>'+
+      '<button class="day-card '+(i===dayIndex?'selected':'')+'" data-day="'+i+'" aria-pressed="'+(i===dayIndex)+'"><span class="day-icon">'+icon(d.icon)+'</span><span><small>Day '+(i+1)+'</small><strong>'+d.short+'</strong><span class="day-focus">'+clean(d.focus)+'</span></span>'+(active?.day===i?'<span class="live-dot" aria-label="Active session"></span>':'')+'</button>').join('')+'</div></section>'+
+    '<div class="details-grid"><section class="program-exercises"><div class="section-title exercise-title"><div><h2>'+day.name+'</h2><p class="muted plan-count">'+(mine?setCount.done+' / '+setCount.total+' sets':day.exercises.length+' exercises')+'</p></div>'+
     '<button class="quiet add-exercise-button" data-schedule-add="'+dayIndex+'">Add exercise</button></div>'+
     (day.muscles?'<ul class="muscle-coverage" aria-label="Muscles trained">'+day.muscles.map(muscle=>'<li>'+muscle+'</li>').join('')+'</ul>':'')+
     (mine?'<progress class="session-progress" max="'+setCount.total+'" value="'+setCount.done+'" aria-label="Workout sets completed"></progress>':'')+
     '<div class="exercise-list">'+day.exercises.map(e=>exerciseRow(e,mine)).join('')+'</div></section>'+
     '<aside class="detail-side"><section class="panel coach"><div class="side-head"><span class="circle">'+icon('target')+'</span><span>SESSION GUIDE</span></div><h3>'+day.tip+'</h3><p>'+day.guidance+'</p></section>'+
-    restPanel()+matchCard()+'</aside></div>'+(active?'<div class="active-dock"><span><strong>'+days[active.day].short+'</strong><span data-elapsed>'+clock(Date.now()-active.start)+'</span></span><button class="primary" data-action="resume">'+icon('play')+'Resume workout</button></div>':'');
+    weeklyCard()+restPanel()+matchCard()+'</aside></div>'+(active?'<div class="active-dock"><span><strong>'+days[active.day].short+'</strong><span data-elapsed>'+clock(Date.now()-active.start)+'</span></span><button class="primary" data-action="resume">'+icon('play')+'Resume workout</button></div>':'');
 }
 function exerciseRow(exercise,mine) {
   const [id,name,equipment,sets] = exercise;
   const tracked = mine ? (state.active.sets[id]??[]).filter(set=>set?.done).length : 0;
   return '<button class="exercise-row" data-exercise="'+id+'">'+thumb(exercise)+'<span class="exercise-label"><strong>'+clean(name)+(isFavorite(id)?'<span class="favorite-indicator">'+icon('heart')+'</span>':'')+'</strong><small>'+clean(equipment)+'</small></span>'+
-    '<span class="exercise-amount">'+sets+' × '+targetLabel(exercise)+(mine?'<small>'+tracked+' / '+sets+' logged</small>':'')+'</span>'+
+    '<span class="exercise-amount">'+exerciseDose(exercise)+(mine?'<small>'+(id==='treadmill'&&tracked?clock(treadmillDuration(state.active)*1000)+' saved':tracked+' / '+sets+' logged')+'</small>':'')+'</span>'+
     '<span class="exercise-play '+(mine&&tracked===sets?'complete':'')+'" title="'+(mine?'Log sets and view demo':'View demo')+'">'+icon(mine&&tracked===sets?'check':'play')+'</span></button>';
 }
 function restPanel(sprint=false) {
@@ -252,20 +260,20 @@ function workout() {
   const saved=sessionSlotDone(session,cursor);
   const previousVariantSets=saved-savedSets(session,exercise[0]).length;
   return '<div class="workout-top"><button class="quiet" data-view="training">Back to plan</button><span class="workout-time">'+icon('clock')+'<span data-elapsed>'+clock(Date.now()-session.start)+'</span></span><button class="quiet" data-action="checkout">Finish workout</button></div>'+
-    '<header class="workout-heading"><div><span class="eyebrow">DAY '+(session.day+1)+' · WORKOUT IN PROGRESS</span><h1>'+day.name+'</h1></div><span class="workout-count"><strong>'+count.done+' / '+count.total+'</strong> sets saved</span></header>'+
-    '<progress class="session-progress" max="'+count.total+'" value="'+count.done+'" aria-label="Workout sets saved"></progress>'+
-    '<div class="guided-grid"><section class="panel exercise-workbench" aria-labelledby="workout-exercise"><div class="workbench-head">'+thumb(exercise)+'<div><p>Exercise '+(cursor+1)+' of '+day.exercises.length+'</p><h2 id="workout-exercise" tabindex="-1">'+clean(exercise[1])+'</h2><span>'+clean(exercise[2])+' · '+exercise[3]+' × '+targetLabel(exercise)+'</span></div></div>'+
+    '<header class="workout-heading"><div><span class="eyebrow">DAY '+(session.day+1)+' · '+(session.mode==='express'?'30-MINUTE PLAN':'WORKOUT IN PROGRESS')+'</span><h1>'+day.name+'</h1></div><span class="workout-count"><strong>'+count.done+' / '+count.total+'</strong> sets saved</span></header>'+
+    '<progress class="session-progress" max="'+count.total+'" value="'+count.done+'" aria-label="Workout sets saved"></progress>'+workoutWarmup(session)+
+    '<div class="guided-grid"><section class="panel exercise-workbench" aria-labelledby="workout-exercise"><div class="workbench-head">'+thumb(exercise)+'<div><p>Exercise '+(cursor+1)+' of '+day.exercises.length+'</p><h2 id="workout-exercise" tabindex="-1">'+clean(exercise[1])+'</h2><span>'+clean(exercise[2])+' · '+exerciseDose(exercise)+'</span></div></div>'+
     '<div class="workbench-tools">'+(exerciseDefinitions.has(exercise[0])?'<button class="quiet workbench-demo" data-exercise="'+exercise[0]+'" data-demo-only="true">'+icon('play')+(equipmentGuide[exercise[0]]?'Photo and video':'Watch demo')+'</button>':(exercise[6]?'<p class="cue">'+clean(exercise[6])+'</p>':''))+
     (sessionVariants(session,cursor).length>1?'<button class="quiet" data-action="swap">'+icon('repeat')+'Swap exercise</button>':'')+'</div>'+
-    '<div class="section-title workbench-sets"><h3>Log your sets</h3><span>'+saved+' / '+exercise[3]+' saved</span></div>'+
+    workoutCoachCue(exercise)+'<div class="section-title workbench-sets"><h3>'+(exercise[0]==='treadmill'?'Log your treadmill walk':'Log your sets')+'</h3><span>'+(exercise[0]==='treadmill'?(saved?'Saved':'Timed exercise'):saved+' / '+exercise[3]+' saved')+'</span></div>'+
     (previousVariantSets?'<p class="modal-meta">'+previousVariantSets+' saved under another variation. '+Math.max(0,exercise[3]-saved)+' planned sets left.</p>':'')+setEditor(exercise)+
-    '<div class="workbench-rest">'+restPanel(exercise[0]==='sprint')+'</div>'+
+    (exercise[0]==='treadmill'?'':'<div class="workbench-rest">'+restPanel(exercise[0]==='sprint')+automaticRestControls()+'</div>')+
     '<div class="workout-actions"><button class="quiet" data-workout-step="'+(cursor-1)+'"'+(cursor===0?' disabled':'')+'>Previous exercise</button>'+
     (final?'<button class="primary" data-action="checkout">Review and finish</button>':'<button class="primary" data-workout-step="'+(cursor+1)+'">Next exercise</button>')+'</div></section>'+
     '<aside class="guided-side"><section class="panel exercise-queue"><h2>Exercises</h2>'+day.exercises.map((item,i)=>{
       const done=sessionSlotDone(session,i);
       return '<button data-workout-step="'+i+'" '+(i===cursor?'aria-current="step"':'')+'><span class="queue-number">'+(done>=item[3]?icon('check'):(i+1))+'</span><span>'+clean(item[1])+'</span><small>'+done+' / '+item[3]+'</small></button>';
-    }).join('')+'</section></aside></div>';
+    }).join('')+'</section></aside></div>'+workoutDock(exercise,cursor,final);
 }
 function library() {
   return '<section class="page-header"><span class="eyebrow">FORM LIBRARY</span><h1>Exercises</h1><p>Find your machine and watch a real demo for every exercise.</p></section><div class="library-bar">'+
@@ -279,19 +287,20 @@ function libraryResults() {
 function history() {
   const total=state.history.reduce((n,s)=>n+counts(s).done,0);
   const minutes=Math.floor(state.history.reduce((n,s)=>n+s.end-s.start,0)/60000);
+  const treadmillTotal=state.history.reduce((n,s)=>n+treadmillDuration(s),0);
   const selectedDate=historyDate===null?null:new Date(historyDate);
   const followingDate=selectedDate&&new Date(selectedDate);
   if (followingDate) followingDate.setDate(selectedDate.getDate()+1);
   const listed=state.history.map((session,index)=>({session,index})).filter(({session})=>!selectedDate||(session.start>=+selectedDate&&session.start<+followingDate));
   return '<section class="page-header"><span class="eyebrow">WORKOUT LOG</span><h1>Your progress</h1><p>Review your sessions, weights, reps, and notes.</p></section>'+
-    '<div class="stats-grid">'+[['Sessions',state.history.length,'calendar'],['Sets logged',total,'training'],['Minutes trained',minutes,'clock']].map(([l,n,i])=>'<div class="panel stat"><span class="circle">'+icon(i)+'</span><strong>'+n+'</strong><span>'+l+'</span></div>').join('')+'</div>'+
+    '<div class="stats-grid cardio-stats">'+[['Sessions',state.history.length,'calendar'],['Sets logged',total,'training'],['Minutes trained',minutes,'clock'],['Treadmill time',clock(treadmillTotal*1000),'bolt']].map(([l,n,i])=>'<div class="panel stat"><span class="circle">'+icon(i)+'</span><strong>'+n+'</strong><span>'+l+'</span></div>').join('')+'</div>'+
     '<div class="insights-grid">'+activityCalendar()+recordsCard()+'</div>'+
-    trendsCard()+matchCard()+
+    weeklyTreadmillCard()+trendsCard()+matchCard()+
     '<div class="section-title history-title"><div><h2>Session history</h2>'+(selectedDate?'<p>'+dateFormat.format(selectedDate)+'</p>':'')+'</div><div class="history-actions">'+
     (selectedDate?'<button class="quiet" data-action="clear-date">All sessions</button>':'')+(state.history.length?'<button class="quiet" data-action="export">'+icon('download')+'Export CSV</button>':'')+'</div></div>'+
     (listed.length?'<div class="exercise-list">'+listed.map(({session:s,index:i})=>{const c=counts(s);return '<button class="exercise-row history-row" data-session="'+i+'"><span class="circle">'+icon(sessionDay(s).icon)+'</span><span class="exercise-label"><strong>'+sessionDay(s).name+'</strong><small>'+dateFormat.format(s.start)+' · '+timeFormat.format(s.start)+' to '+timeFormat.format(s.end)+'</small></span><span class="exercise-amount">'+c.done+' / '+c.total+' sets</span><span class="exercise-play">'+icon('log')+'</span></button>';}).join('')+'</div>':
       '<div class="panel empty"><span class="circle">'+icon('calendar')+'</span><h3>'+(selectedDate?'No sessions on this day':'No sessions yet')+'</h3><p>'+(selectedDate?'Pick another day or view all sessions.':'Your check-outs will appear here.')+'</p><button class="primary" '+(selectedDate?'data-action="clear-date">All sessions':'data-view="training">Go to training')+'</button></div>')+
-    '<div class="backup-footer"><p class="storage-note">Workout history is saved on this device.</p><button class="quiet" data-action="backup">Backup and restore</button></div>';
+    '<div class="backup-footer"><button class="quiet" data-action="sync">Device sync</button><p class="storage-note">Workout history is saved on this device.</p><button class="quiet" data-action="backup">Backup and restore</button></div>';
 }
 function render(scroll=false) {
   screen.innerHTML=(storageWarning?'<p class="warning">Workout storage is unavailable in this browser. Your changes may only last for this visit.</p>':'')+
@@ -312,8 +321,8 @@ function modal(title,body) {
 function setType(exercise) {
   const id=exercise[0];
   return {
-    amount:id==='plank'?'Seconds':id==='sprint'?'Meters':'Reps',
-    canWeight:!['sprint','plank','jump','throw','vertical'].includes(id)
+    amount:id==='plank'||id==='treadmill'?'Seconds':id==='sprint'?'Meters':'Reps',
+    canWeight:!['sprint','plank','jump','throw','vertical','treadmill'].includes(id)
   };
 }
 function lastWorkout(exercise,canCopy) {
@@ -326,6 +335,7 @@ function lastWorkout(exercise,canCopy) {
 }
 function setEditor(exercise) {
   const [id,,,total]=exercise;
+  if (id==='treadmill') return treadmillEditor(exercise);
   const {amount,canWeight}=setType(exercise);
   const tracked=state.active.sets[id]??[];
   const suggestion=weightSuggestion(state.history,exercise);
@@ -338,7 +348,7 @@ function setEditor(exercise) {
       return '<div class="set-row"><strong>Set '+n+'</strong><label>'+amount+'<input data-set="'+index+'" data-field="amount" type="number" min="0" max="999" inputmode="numeric" placeholder="'+exercise[4]+'" value="'+clean(set?.amount)+'"></label>'+
         (canWeight?'<label>Weight (lb)<input data-set="'+index+'" data-field="weight" type="number" min="0" max="9999" step="any" inputmode="decimal" placeholder="—" value="'+clean(set?.weight)+'"></label>':'')+
         '<button class="set-check" data-log="'+index+'" aria-label="'+(set?.done?'Unsave set ':'Save set ')+n+'" aria-pressed="'+!!set?.done+'">'+icon('check')+'<span>'+(set?.done?'Saved':'Save set')+'</span></button></div>';
-    }).join('')+'</div>'+(canWeight?effortControls(id):'')+'</div>';
+    }).join('')+'</div>'+comparisonRows(exercise,lastSets(id),tracked)+(canWeight?effortControls(id):'')+'</div>';
 }
 function openExercise(id,demoOnly=false) {
   const activeExercise=state.active&&sessionDay(state.active).exercises.find(exercise=>exercise[0]===id);
@@ -346,13 +356,14 @@ function openExercise(id,demoOnly=false) {
   if (!exercise) return;
   currentExercise=id;
   const mine=!demoOnly&&Boolean(activeExercise);
-  modal(exercise[1],'<div class="exercise-meta"><p class="modal-meta">'+clean(exercise[2])+' · '+exercise[3]+' × '+targetLabel(exercise)+'</p>'+
+  modal(exercise[1],'<div class="exercise-meta"><p class="modal-meta">'+clean(exercise[2])+' · '+exerciseDose(exercise)+'</p>'+
     '<button class="quiet favorite-button" aria-pressed="'+isFavorite(id)+'" data-action="favorite">'+icon('heart')+'Favorite</button></div>'+
-    (mine?'<button class="primary log-shortcut" data-action="jump-to-sets">'+icon('check')+'Log sets</button>':'')+exerciseVisual(exercise)+
+    (mine?'<button class="primary log-shortcut" data-action="jump-to-sets">'+icon('check')+(id==='treadmill'?'Open timer':'Log sets')+'</button>':'')+exerciseVisual(exercise)+
     (exercise[6]?'<h3>How to do it</h3><p class="cue">'+clean(exercise[6])+'</p>':'')+
-    (mine?'<h3 id="log-heading" tabindex="-1">Log your sets</h3>'+setEditor(exercise)+
-      '<div class="modal-rest"><span>'+icon('clock')+' <strong data-rest>'+clock(restEnd?restEnd-Date.now()+999:0)+'</strong></span><button class="secondary" data-rest-seconds="'+(id==='sprint'?90:60)+'">Start '+(id==='sprint'?90:60)+'s rest</button><button class="quiet" data-action="stop-rest">Reset</button></div>':lastWorkout(exercise,false))+
+    (mine?'<h3 id="log-heading" tabindex="-1">'+(id==='treadmill'?'Treadmill time':'Log your sets')+'</h3>'+setEditor(exercise)+
+      (id==='treadmill'?'':'<div class="modal-rest"><span>'+icon('clock')+' <strong data-rest>'+clock(restEnd?restEnd-Date.now()+999:0)+'</strong></span><button class="secondary" data-rest-seconds="'+(id==='sprint'?90:60)+'">Start '+(id==='sprint'?90:60)+'s rest</button><button class="quiet" data-action="stop-rest">Reset</button></div>'):id==='treadmill'?'':lastWorkout(exercise,false))+
     '<button class="primary wide" data-action="close">'+(demoOnly?'Back to workout':'Done')+'</button>');
+  refreshTreadmill();
 }
 function record(id,index) {
   const sets=state.active.sets[id]??=[];
@@ -360,6 +371,7 @@ function record(id,index) {
 }
 function saveDraft(event) {
   const input=event.target;
+  if (input.hasAttribute('data-treadmill-distance')) { treadmillInput(input); return; }
   const id=input.closest('[data-set-editor]')?.dataset.setEditor;
   const {set,field}=input.dataset;
   if (!id||set===undefined||!state.active||!input.validity.valid) return;
@@ -416,10 +428,13 @@ function stopDemo(button) {
 }
 function checkout() {
   const s=state.active;
+  pauseTreadmill();
   const c=counts(s);
+  const pendingTime=!treadmillEntry(s)?treadmillSeconds(s):0;
   modal('Finish workout','<p class="cue">'+sessionDay(s).name+' · '+c.done+' of '+c.total+' sets saved · '+clock(Date.now()-s.start)+'</p>'+
-    (c.done<c.total?'<p class="modal-meta">You can save this as a partial workout or return and log more sets.</p>':'')+
-    '<label class="notes">Session notes <span>(optional)</span><textarea id="session-notes" maxlength="500" placeholder="How did the workout feel?"></textarea></label>'+
+    (pendingTime?'<p class="modal-meta">Treadmill time '+clock(pendingTime*1000)+' will be included when you save this workout.</p>':'')+
+    (c.done+(pendingTime?1:0)<c.total?'<p class="modal-meta">You can save this as a partial workout or return and log more sets.</p>':'')+
+    trainerFeedbackField()+'<label class="notes">Session notes <span>(optional)</span><textarea id="session-notes" maxlength="500" placeholder="How did the workout feel?"></textarea></label>'+
     '<button class="primary wide" data-action="finish">'+icon('check')+'Save workout</button><button class="quiet wide" data-action="close">Keep training</button>');
 }
 function showSession(index) {
@@ -428,18 +443,23 @@ function showSession(index) {
   const formatted=sessionLogExercises(s).map(e=>{
     const logged=(s.sets[e[0]]??[]).map((set,i)=>({set,i})).filter(({set})=>set?.done);
     if (!logged.length) return '';
+    if (e[0]==='treadmill') {
+      const set=logged[0].set;
+      const pace=treadmillPace(set.amount,set.distance);
+      return '<div class="logged"><strong>Treadmill walk</strong><p>'+clock(Number(set.amount)*1000)+' walked'+(set.distance?' · '+clean(set.distance)+' miles':'')+(pace?' · '+pace:'')+'</p></div>';
+    }
     const unit=e[0]==='plank'?' sec':e[0]==='sprint'?' m':' reps';
     return '<div class="logged"><strong>'+clean(e[1])+'</strong><ul>'+logged.map(({set,i})=>'<li>Set '+(i+1)+(set.amount!==''?' · '+clean(set.amount)+unit:' · Completed')+(set.weight!==''?' · '+clean(set.weight)+' lb':'')+'</li>').join('')+'</ul></div>';
   }).join('');
   modal(sessionDay(s).name,'<p class="modal-meta">'+dateFormat.format(s.start)+' · '+timeFormat.format(s.start)+' to '+timeFormat.format(s.end)+'</p><p>'+c.done+' of '+c.total+' sets · '+Math.floor((s.end-s.start)/60000)+' min</p>'+
-    (formatted||'<p class="muted">No sets were logged.</p>')+(s.notes?'<h3>Session notes</h3><p class="saved-notes">'+clean(s.notes)+'</p>':''));
+    (s.rating?'<p>Workout felt '+sessionRatings[s.rating].toLowerCase()+'.</p>':'')+(formatted||'<p class="muted">No sets were logged.</p>')+(s.notes?'<h3>Session notes</h3><p class="saved-notes">'+clean(s.notes)+'</p>':''));
 }
 function exportCsv() {
-  const rows=[['Workout','Check-in','Check-out','Exercise','Set','Reps / seconds / meters','Weight (lb)','Notes']];
+  const rows=[['Workout','Check-in','Check-out','Exercise','Set','Reps / seconds / meters','Weight (lb)','Notes','Treadmill distance (mi)']];
   state.history.forEach(s=>{
     const base=[sessionDay(s).name,new Date(s.start).toISOString(),new Date(s.end).toISOString()];
-    const entries=sessionLogExercises(s).flatMap(e=>(s.sets[e[0]]??[]).flatMap((set,i)=>set?.done?[[...base,e[1],i+1,set.amount,set.weight,s.notes]]:[]));
-    rows.push(...(entries.length?entries:[[...base,'','','','',s.notes]]));
+    const entries=sessionLogExercises(s).flatMap(e=>(s.sets[e[0]]??[]).flatMap((set,i)=>set?.done?[[...base,e[1],i+1,set.amount,set.weight,s.notes,set.distance??'']]:[]));
+    rows.push(...(entries.length?entries:[[...base,'','','','',s.notes,'']]));
   });
   const csv=rows.map(row=>row.map(value=>'"'+String(value??'').replace(/^[=+@\-\t\r]/,'\'$&').replace(/"/g,'""')+'"').join(',')).join('\r\n');
   downloadFile(csv,'text/csv;charset=utf-8','crease-strength-workouts.csv');
@@ -454,6 +474,7 @@ function tick() {
   if (state.active) document.querySelectorAll('[data-elapsed]').forEach(elapsed=>{elapsed.textContent=clock(Date.now()-state.active.start);});
   document.querySelectorAll('[data-rest]').forEach(rest=>{rest.textContent=clock(restEnd?restEnd-Date.now()+999:0);});
   if (restEnd&&Date.now()>=restEnd) { restEnd=0; toast('Rest complete.'); }
+  refreshTreadmill();
 }
 screen.addEventListener('input', event=>{
   if (event.target.id==='query') {
@@ -463,13 +484,50 @@ screen.addEventListener('input', event=>{
 });
 screen.addEventListener('input', saveDraft);
 dialog.addEventListener('input', saveDraft);
+screen.addEventListener('toggle',event=>{
+  if (event.target.hasAttribute('data-warmup')&&state.active) {
+    const details=event.target;
+    // Initial programmatic opening needs no persisted preference.
+    if (details.open&&!state.active.warmupDismissed) return;
+    state.active.warmupOpen=details.open;
+    state.active.warmupDismissed=!details.open;
+    persist();
+  }
+},true);
 screen.addEventListener('change',event=>{
+  const input=event.target;
+  if (input.dataset.warmupStep!==undefined&&state.active) {
+    const checks=new Set(state.active.warmup??[]);
+    const step=Number(input.dataset.warmupStep);
+    if (input.checked) checks.add(step);
+    else checks.delete(step);
+    state.active.warmup=[...checks];
+    const total=input.closest('details').querySelector('summary span');
+    total.textContent=checks.size+' / '+warmupItems.length;
+    persist();
+    return;
+  }
   if (event.target.id!=='trend-exercise') return;
   trendExercise=event.target.value;
   screen.querySelector('#exercise-trends').outerHTML=trendsCard();
   screen.querySelector('#trend-exercise').focus({preventScroll:true});
 });
 dialog.addEventListener('submit',event=>{
+  if (event.target.id==='trainer-form') {
+    event.preventDefault();
+    submitTrainerProfile(event.target);
+    return;
+  }
+  if (event.target.id==='sync-form') {
+    event.preventDefault();
+    pairSync(new FormData(event.target).get('key').trim());
+    return;
+  }
+  if (event.target.id==='cardio-settings-form') {
+    event.preventDefault();
+    saveTreadmillSettings(event.target);
+    return;
+  }
   if (event.target.id==='training-exercise-form') {
     event.preventDefault();
     submitTrainingExercise(event.target);
@@ -479,10 +537,11 @@ dialog.addEventListener('submit',event=>{
   event.preventDefault();
   const data=new FormData(event.target);
   const date=data.get('date');
-  const title=data.get('title').trim()||'Cricket match';
+  const sport=data.get('sport')==='pickleball'?'pickleball':'cricket';
+  const title=data.get('title').trim()||(sport==='pickleball'?'Pickleball session':'Cricket match');
   if (!validDateKey(date)) return;
   state.matches??=[];
-  if (!state.matches.some(match=>match.date===date&&match.title===title)) state.matches.push({date,title});
+  if (!state.matches.some(match=>match.date===date&&match.title===title&&sportName(match)===sportName({sport}))) state.matches.push({date,title,sport});
   persist(); render(); showMatches();
 });
 dialog.addEventListener('change',event=>{
@@ -498,6 +557,29 @@ document.addEventListener('click', async event=>{
   const button=event.target.closest('button');
   if (!button) return;
   const d=button.dataset;
+  if (d.todayDay!==undefined || d.expressDay!==undefined) {
+    if (state.active) return;
+    dayIndex=Number(d.todayDay??d.expressDay);
+    startWorkout(d.expressDay!==undefined?'express':'full');
+    return;
+  }
+  if (d.quickSet!==undefined) {
+    const save=screen.querySelector('[data-log="'+d.quickSet+'"]');
+    if (save) {
+      const row=save.closest('.set-row');
+      const input=row.querySelector('input[data-field="amount"]');
+      if (!input.value) { input.focus(); return; }
+      save.click();
+    }
+    return;
+  }
+  if (d.autoRest!==undefined) { state.automaticRestSeconds=Number(d.autoRest); persist(); render(); return; }
+  if (d.readiness) {
+    state.trainerReadiness={date:dateKey(new Date()),level:d.readiness};
+    persist(); render();
+    screen.querySelector('[data-readiness="'+d.readiness+'"]')?.focus({preventScroll:true});
+    return;
+  }
   if (d.view) { view=d.view; render(true); return; }
   if (d.day!==undefined) { dayIndex=Number(d.day); render(); screen.querySelector('[data-day="'+dayIndex+'"]').focus({preventScroll:true}); return; }
   if (d.exercise) { openExercise(d.exercise,d.demoOnly==='true'); return; }
@@ -541,7 +623,9 @@ document.addEventListener('click', async event=>{
   if (d.restSeconds) { setRest(Date.now()+Number(d.restSeconds)*1000); return; }
   if (d.workoutStep!==undefined && state.active) {
     const cursor=Number(d.workoutStep);
-    if (!sessionDay(state.active).exercises[cursor]) return;
+    const exercises=sessionDay(state.active).exercises;
+    if (!exercises[cursor]) return;
+    if (exercises[cursor][0]!=='treadmill' && state.active.treadmillTimer?.since!=null) pauseTreadmill();
     state.active.cursor=cursor;
     persist();
     render(true);
@@ -570,6 +654,10 @@ document.addEventListener('click', async event=>{
     if (invalid) { invalid.reportValidity(); return; }
     const set=record(editor.dataset.setEditor,index);
     set.done=!set.done;
+    if (set.done&&state.automaticRestSeconds) {
+      restEnd=Date.now()+state.automaticRestSeconds*1000;
+      state.active.restUntil=restEnd;
+    }
     persist();
     if (dialog.open) {
       button.setAttribute('aria-pressed',String(set.done));
@@ -587,21 +675,21 @@ document.addEventListener('click', async event=>{
       if (installed) { await installed.prompt(); installed=null; break; }
       modal('Install Crease Strength','<p class="cue">On your iPhone, open this site in Safari and tap <b>Share</b>. Choose <b>Add to Home Screen</b>, enable <b>Open as Web App</b> if shown, and tap <b>Add</b>.</p><p class="cue">Open the home-screen icon before your first workout so your sessions stay together.</p>');
       break;
-    case 'checkin':
-      if (state.active) break;
-      state.active={version:programVersion,day:dayIndex,start:Date.now(),cursor:0,sets:{},restUntil:0,additions:scheduledAdditions(state,dayIndex).map(exercise=>[...exercise])};
-      restEnd=0; view='workout';
-      persist(); render(true); toast('Workout started.'); break;
+    case 'treadmill-settings': showTreadmillSettings(); break;
+    case 'trainer-profile': showTrainerProfile(); break;
+    case 'checkin': startWorkout('full'); break;
     case 'resume': view='workout'; render(true); break;
     case 'checkout': checkout(); break;
     case 'finish':
       if (!state.active) break;
       {
-        const {version,day,start,sets,swaps,effort,additions}=state.active;
-        state.history.unshift({version,day,start,sets,swaps,effort,additions,end:Date.now(),notes:dialog.querySelector('#session-notes').value.trim()});
+        const elapsed=treadmillSeconds(state.active);
+        if (elapsed&&!treadmillEntry(state.active)) saveTreadmillTime(elapsed);
+        const {version,day,start,sets,swaps,effort,additions,treadmillTargetMinutes,mode}=state.active;
+        state.history.unshift({version,day,start,sets,swaps,effort,additions,treadmillTargetMinutes,mode,end:Date.now(),rating:dialog.querySelector('#session-rating').value||undefined,notes:dialog.querySelector('#session-notes').value.trim()});
       }
       state.active=null; restEnd=0; historyDate=null; weekOffset=0;
-      persist(); dialog.close(); view='history'; render(true); toast('Workout saved.'); break;
+      persist(); dialog.close(); view='history'; render(true); showWorkoutRecap(state.history[0]); toast('Workout saved.'); break;
     case 'close': dialog.close(); render(); screen.querySelector('[data-exercise="'+currentExercise+'"]')?.focus({preventScroll:true}); break;
     case 'animate': animate(button); break;
     case 'pose':
@@ -625,6 +713,9 @@ document.addEventListener('click', async event=>{
       break;
     }
     case 'copy-last': if (state.active) copyLast(button); break;
+    case 'treadmill-toggle':
+    case 'treadmill-save':
+    case 'treadmill-manual': treadmillAction(button); break;
     case 'apply-weight': {
       if (!state.active) break;
       const editor=button.closest('[data-set-editor]');
@@ -645,6 +736,10 @@ document.addEventListener('click', async event=>{
     }
     case 'swap': if (state.active) showSwap(); break;
     case 'matches': showMatches(); break;
+    case 'sync': showSync(); break;
+    case 'sync-now': runSync(); break;
+    case 'sync-merge': runSync(true); break;
+    case 'sync-disconnect': disconnectSync(); break;
     case 'backup': showBackup(); break;
     case 'backup-download': backupDownload(); break;
     case 'clear-date': historyDate=null; render(); break;

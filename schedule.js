@@ -3,7 +3,7 @@ function scheduledAdditions(state,day) {
 }
 function scheduledDay(state,index) {
   const day=planetFitnessDays[index];
-  return {...day,exercises:[...day.exercises,...scheduledAdditions(state,index)]};
+  return {...day,exercises:applyTreadmillTarget([...day.exercises,...scheduledAdditions(state,index)],state.cardioSettings?.targets[index])};
 }
 function allExerciseDefinitions(state) {
   const definitions=new Map(exerciseDefinitions);

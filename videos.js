@@ -1,5 +1,6 @@
 // Start times are taken from the publisher's chapter list.
 const exerciseVideos = {
+  treadmill: {id:'S3N5cv5iKI8',channel:'KevTheTrainer',title:'How to use a treadmill at Planet Fitness'},
   'machine-chest': {id:'QOm_qH4O-88',channel:'KevTheTrainer',title:'Planet Fitness chest press setup and technique',start:9},
   'machine-row': {id:'TXPefiUFMvw',channel:'KevTheTrainer',title:'How to use the Planet Fitness seated row machine'},
   'seated-row': {id:'oL6hgd29DFE',channel:'Wavvy Fitness',title:'Seated cable row at Planet Fitness'},

@@ -16,8 +16,10 @@ const exerciseDefinitions = new Map([...originalDays,...planetFitnessDays]
 
 function baseSessionDay(session) {
   const day=programDays(session.version)[session.day];
-  if (!session.additions?.length) return day;
-  return {...day,exercises:[...day.exercises,...session.additions]};
+  if (!session.additions?.length && !session.treadmillTargetMinutes && session.mode!=='express') return day;
+  const exercises=[...day.exercises,...(session.additions??[])];
+  const withTarget=applyTreadmillTarget(exercises,session.treadmillTargetMinutes);
+  return {...day,exercises:session.mode==='express'?expressPlan(session.day,withTarget):withTarget};
 }
 function plannedOptions(exercise) {
   return [exercise,...(swapOptions[exercise[0]]??[]).map(id=>{
@@ -51,7 +53,7 @@ function recentExerciseSets(history,id) {
 }
 function weightSuggestion(history,exercise) {
   const [id,,,target,range]=exercise;
-  if (['sprint','plank','jump','throw','vertical'].includes(id)) return '';
+  if (['sprint','plank','jump','throw','vertical','treadmill'].includes(id)) return '';
   const last=recentExerciseSets(history,id).find(item=>item.sets.some(set=>Number(set.weight)>0));
   if (!last) return null;
   const weight=Number(last.sets.find(set=>Number(set.weight)>0).weight);
@@ -83,13 +85,18 @@ function matchSchedule(matches,today=new Date()) {
 }
 function backupMatch(match) {
   if (!match||!validDateKey(match.date)||typeof match.title!=='string'||!match.title.trim()||match.title.length>80) throw new Error('The backup contains an invalid match.');
-  return {date:match.date,title:match.title.trim()};
+  return {date:match.date,title:match.title.trim(),sport:match.sport==='pickleball'?'pickleball':'cricket'};
 }
 function backupSession(value,finished) {
   if (!value||!Number.isInteger(value.day)||!planetFitnessDays[value.day]||!Number.isFinite(value.start)||value.start<0||value.start>8640000000000000||
-    (value.version!==undefined&&value.version!==2&&value.version!==programVersion)||
+    (value.version!==undefined&&value.version!==2&&value.version!==3&&value.version!==programVersion)||
     (finished&&(!Number.isFinite(value.end)||value.end<value.start||value.end>8640000000000000))) throw new Error('The backup contains an invalid workout.');
   const session={day:value.day,version:value.version,start:value.start,sets:{}};
+  if (value.mode==='express') session.mode='express';
+  if (value.treadmillTargetMinutes!==undefined) {
+    if (!validTreadmillTarget(value.treadmillTargetMinutes)) throw new Error('The backup contains an invalid treadmill target.');
+    session.treadmillTargetMinutes=value.treadmillTargetMinutes;
+  }
   session.additions=normalizeAdditions(value.additions??[],programDays(value.version)[value.day].exercises);
   const day=baseSessionDay(session);
   const allowed=new Map(day.exercises.flatMap((_,index)=>sessionVariants(session,index)).map(exercise=>[exercise[0],exercise]));
@@ -104,7 +111,9 @@ function backupSession(value,finished) {
         if (!['number','string'].includes(typeof entry)||!String(entry).trim()||!Number.isFinite(Number(entry))||Number(entry)<0||Number(entry)>max) throw new Error('The backup contains an invalid set value.');
         return String(Number(entry));
       };
-      return {amount:numeric(set.amount,999),weight:numeric(set.weight,9999),done:set.done};
+      const amount=numeric(set.amount,id==='treadmill'?treadmillMaxSeconds:999);
+      const cleanSet={amount,weight:numeric(set.weight,9999),done:set.done};
+      return id==='treadmill'?{...cleanSet,distance:numeric(set.distance,999)}:cleanSet;
     });
   }
   session.swaps={};
@@ -117,9 +126,18 @@ function backupSession(value,finished) {
     if (!allowed.has(id)||!['controlled','challenging','too-heavy'].includes(effort)) throw new Error('The backup contains an invalid effort rating.');
     session.effort[id]=effort;
   }
-  if (finished) return {...session,end:value.end,notes:typeof value.notes==='string'?value.notes.slice(0,500):''};
+  if (finished) return {...session,end:value.end,rating:Object.hasOwn(sessionRatings,value.rating)?value.rating:undefined,notes:typeof value.notes==='string'?value.notes.slice(0,500):''};
   const cursor=Number.isInteger(value.cursor)&&day.exercises[value.cursor]?value.cursor:0;
-  return {...session,cursor,restUntil:0};
+  if (value.treadmillTimer&&allowed.has('treadmill')) {
+    const {elapsed,distance}=value.treadmillTimer;
+    if (!Number.isFinite(elapsed)||elapsed<0||elapsed>treadmillMaxSeconds*1000||
+      (distance!==undefined&&distance!==''&&(typeof distance!=='string'||!distance.trim()||!Number.isFinite(Number(distance))||Number(distance)<0||Number(distance)>999))) {
+      throw new Error('The backup contains an invalid treadmill timer.');
+    }
+    session.treadmillTimer={elapsed,since:null,distance:distance??''};
+  }
+  const warmup=Array.isArray(value.warmup)?[...new Set(value.warmup.filter(step=>Number.isInteger(step)&&step>=0&&step<warmupItems.length))]:[];
+  return {...session,cursor,restUntil:0,warmup};
 }
 function mergeBackup(current,raw) {
   const backup=JSON.parse(raw);
@@ -133,14 +151,19 @@ function mergeBackup(current,raw) {
     if (!history.has(key(session))&&(!current.active||key(current.active)!==key(session))) history.set(key(session),session);
   }
   const active=backup.active?backupSession(backup.active,false):null;
-  const matches=new Map((current.matches??[]).map(match=>[match.date+' '+match.title,match]));
+  const matches=new Map((current.matches??[]).map(match=>[match.date+' '+sportName(match)+' '+match.title,match]));
   for (const saved of backup.matches) {
     const match=backupMatch(saved);
-    matches.set(match.date+' '+match.title,match);
+    matches.set(match.date+' '+sportName(match)+' '+match.title,match);
   }
   const trainingAdditions=mergeTrainingAdditions(current,backup.trainingAdditions);
   const canRestoreActive=active&&!current.active&&!history.has(key(active));
-  const merged={...current,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],trainingAdditions};
+  const importedSettings=parseCardioSettings(backup.cardioSettings);
+  const automaticRestSeconds=current.automaticRestSeconds??([0,60,90,120].includes(backup.automaticRestSeconds)?backup.automaticRestSeconds:undefined);
+  const importedProfile=parseTrainerProfile(backup.trainerProfile);
+  const importedReadiness=parseTrainerReadiness(backup.trainerReadiness);
+  const trainerReadiness=current.trainerReadiness?.date>=(importedReadiness?.date??'')?current.trainerReadiness:importedReadiness;
+  const merged={...current,trainerProfile:current.trainerProfile??importedProfile,trainerReadiness,automaticRestSeconds,cardioSettings:current.cardioSettings??importedSettings,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],trainingAdditions};
   const known=allExerciseDefinitions(merged);
   const favorites=new Set(current.favorites??[]);
   for (const id of backup.favorites) {
