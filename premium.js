@@ -18,7 +18,7 @@ function sportName(event) {
 }
 
 function workoutDock(exercise, cursor, final) {
-  const pending = Array.from({length:exercise[3]},(_,index)=>index).find(index=>!state.active.sets[exercise[0]]?.[index]?.done);
+  const pending = availableSetSpace(state.active,exercise[0]) ? Array.from({length:exercise[3]},(_,index)=>index).find(index=>!state.active.sets[exercise[0]]?.[index]?.done) : undefined;
   const strength = exercise[0] !== 'treadmill';
   return '<div class="workout-dock" aria-label="Quick workout actions"><div class="workout-dock-time"><small>Rest</small><strong data-rest>00:00</strong></div>'+
     (strength&&pending!==undefined?'<button class="primary" data-quick-set="'+pending+'">Save set '+(pending+1)+'</button>':'')+

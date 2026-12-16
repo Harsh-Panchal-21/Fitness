@@ -1,15 +1,38 @@
 const alternativeExercises = [
-  ['machine-row','Seated row machine','Chest-supported row machine',3,'8–12','reps','Adjust the seat and chest pad so you can reach the handles with a slight forward reach. Keep your chest on the pad, pull toward your lower ribs, then return slowly.']
+  ['machine-row','Seated row machine','Chest-supported row machine',3,'8–12','reps','Adjust the seat and chest pad so you can reach the handles with a slight forward reach. Keep your chest on the pad, pull toward your lower ribs, then return slowly.'],
+  ['push-up','Push-up','Clear floor space',3,'8–12','reps','Keep your body in one line and bend your elbows to lower your chest toward the floor. Press back up smoothly. Use a stable elevated surface if you need an easier angle.'],
+  ['bodyweight-squat','Bodyweight squat','Clear floor space',3,'12–15','reps','Stand with feet comfortably apart. Bend your knees and hips to sit between your feet, keeping your whole foot grounded. Stand back up smoothly.'],
+  ['walk-floor','Easy walk','Indoor walking area or outdoor path',1,'8','minutes','Walk at an easy pace on a clear, level route. Use your phone’s timer and record the total minutes.'],
+  ['db-pullover','Dumbbell pullover','Dumbbell · Flat bench',3,'10–12','reps','Lie on the bench holding one light dumbbell in both hands above your chest. Keep a slight elbow bend and lower it behind your head only as far as comfortable. Bring it back above your chest without arching your lower back.'],
+  ['db-reverse-fly','Dumbbell reverse fly','Light dumbbells',2,'12–15','reps','Hinge at your hips and keep a slight bend in your elbows. Raise your arms out to the sides, then lower slowly without swinging.'],
+  ['db-curl','Standing dumbbell curl','Dumbbells',2,'10–12','reps','Keep your elbows near your ribs and curl the dumbbells with palms facing up. Lower slowly without rocking your body.'],
+  ['db-triceps','Dumbbell overhead triceps extension','One dumbbell',2,'10–12','reps','Hold one light dumbbell with both hands overhead. Keep your ribs down and elbows pointing forward as you bend them to lower the weight behind your head. Straighten your arms slowly.'],
+  ['band-pallof','Resistance-band Pallof press','Resistance band · Secure chest-height anchor',2,'10','each side','Stand sideways to the anchor, hold the band at chest height, and press your hands straight ahead while keeping your torso still. Switch sides.'],
+  ['hamstring-walkout','Hamstring bridge walkout','Mat',2,'6–8','reps','Start in a glute bridge. Keep your hips lifted as you take small heel steps away, then walk your feet back in. Out and back counts as one rep.'],
+  ['lying-adduction','Side-lying inner-thigh raise','Mat',2,'12–15','each side','Lie on your side with the top foot planted in front of the bottom leg. Raise the straight bottom leg a few inches, then lower it slowly. Switch sides.'],
+  ['band-chop','Resistance-band wood chop','Resistance band · Secure shoulder-height anchor',3,'8','each side','Stand sideways to the anchor and pull the band diagonally toward the far hip as you turn your chest and hips. Return slowly and switch sides.']
 ];
+
 const swapOptions = {
-  'machine-chest':['bench'],
+  'machine-chest':['bench','push-up'],
   'seated-row':['machine-row','chest-row'],
   'seated-calf':['calf'],
-  leg:['goblet'],
+  leg:['goblet','bodyweight-squat'],
   'machine-incline':['incline'],
   'single-row':['machine-row','chest-row'],
-  'machine-row':['seated-row','chest-row']
+  'machine-row':['seated-row','chest-row'],
+  treadmill:['walk-floor'],
+  lat:['db-pullover'],
+  face:['db-reverse-fly'],
+  'cable-curl':['db-curl'],
+  'rope-pressdown':['db-triceps'],
+  pallof:['band-pallof'],
+  'seated-leg-curl':['hamstring-walkout'],
+  'hip-adduction':['lying-adduction'],
+  woodchop:['band-chop']
 };
+
+const unweightedAlternatives = new Set(['push-up','bodyweight-squat','walk-floor','band-pallof','band-chop','hamstring-walkout','lying-adduction']);
 
 const exerciseDefinitions = new Map([...originalDays,...planetFitnessDays]
   .flatMap(day=>day.exercises).concat(alternativeExercises).map(exercise=>[exercise[0],exercise]));
@@ -26,6 +49,7 @@ function plannedOptions(exercise) {
     const alternative=[...exerciseDefinitions.get(id)];
     // Keep the planned number of working sets, and use the variation's rep target.
     alternative[3]=exercise[3];
+    if (id==='walk-floor') alternative[4]=exercise[4];
     return alternative;
   })];
 }
@@ -44,6 +68,11 @@ function savedSets(session,id) {
 function sessionSlotDone(session,index) {
   return sessionVariants(session,index).reduce((count,exercise)=>count+savedSets(session,exercise[0]).length,0);
 }
+function availableSetSpace(session,id) {
+  const index=sessionDay(session).exercises.findIndex(exercise=>exercise[0]===id);
+  if (index<0) return false;
+  return sessionSlotDone(session,index)<baseSessionDay(session).exercises[index][3];
+}
 function sessionLogExercises(session) {
   return baseSessionDay(session).exercises.flatMap((base,index)=>
     sessionVariants(session,index).filter(exercise=>exercise[0]===(session.swaps?.[index]??base[0])||savedSets(session,exercise[0]).length));
@@ -53,7 +82,7 @@ function recentExerciseSets(history,id) {
 }
 function weightSuggestion(history,exercise) {
   const [id,,,target,range]=exercise;
-  if (['sprint','plank','jump','throw','vertical','treadmill'].includes(id)) return '';
+  if (!setType(exercise).canWeight) return '';
   const last=recentExerciseSets(history,id).find(item=>item.sets.some(set=>Number(set.weight)>0));
   if (!last) return null;
   const weight=Number(last.sets.find(set=>Number(set.weight)>0).weight);

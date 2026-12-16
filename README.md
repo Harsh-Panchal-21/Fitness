@@ -11,6 +11,7 @@ Unzip the archive. In a terminal inside the `crease-strength` folder, run `pytho
 - Add cricket matches, pickleball games, or practice dates under **Calendar** on Training or **Sports calendar** in the desktop sidebar. The suggested gym session leaves the heavy leg day out of its suggestions within two days of a scheduled sport event.
 - Pick **30-minute plan** on the Training page for a shorter session. Its set count and exercise list are saved with that workout. Actual workout length depends on your pace.
 - Set **Automatic rest** on a strength exercise. On phones, **Save set** and **Next exercise** stay within reach. Enter reps for the set before saving it from the bottom controls.
+- During a workout, tap **Equipment busy or unavailable?** to see matching substitutes and their equipment and setup cues. Tap **Photo and video** to preview a substitute, or choose **Use this exercise** to switch and open its guide. Exercise photos are saved with the app. Demo videos are credited in the guide and stream from YouTube. Saved sets stay with the exercise you performed. **Change exercise** lets you restore the original. An easy walk is available if the treadmill is busy. Time it separately and enter the minutes.
 - After you log a set, the comparison shows what you did for that set last time. At the end of the workout, the recap shows duration, sets, treadmill time and pace when available, and personal bests.
 
 ## Upload to DreamHost and connect two devices

@@ -130,7 +130,8 @@ function exerciseDose(exercise) {
   return exercise[0]==='treadmill'?treadmillTarget(exercise):exercise[3]+' × '+targetLabel(exercise);
 }
 function thumb(exercise) {
-  if (!exerciseDefinitions.has(exercise[0])) return '<span class="thumb custom-thumb" aria-hidden="true">'+icon('training')+'</span>';
+  if (exerciseStills.has(exercise[0])) return '<span class="thumb has-photo exercise-still-thumb"><img src="./media/exercise/'+exercise[0]+'.webp" alt="" loading="lazy"></span>';
+  if (!poses[exercise[0]] && !equipmentGuide[exercise[0]]) return '<span class="thumb custom-thumb" aria-hidden="true">'+icon('training')+'</span>';
   const photoKey=equipmentGuide[exercise[0]]?.[0];
   if (photoKey) return '<span class="thumb has-photo"><img src="./media/equipment/'+photoKey+'.webp" alt="" loading="lazy"></span>';
   return '<span class="thumb" aria-hidden="true">'+drawing(exercise[0],.24)+'</span>';
@@ -140,11 +141,15 @@ function exerciseVisual(exercise) {
   if (!exerciseDefinitions.has(id)) return '';
   const guide=equipmentGuide[id];
   const video=exerciseVideos[id];
-  const demo='<div class="demo" id="demo" role="img" aria-label="'+exercise[1]+' movement demonstration">'+drawing(id,0,true)+'</div>'+
-    '<div class="demo-actions"><button class="secondary" data-action="animate" aria-pressed="false">'+icon('play')+'Play demo</button><button class="quiet" data-action="pose" data-phase="0">Start pose</button><button class="quiet" data-action="pose" data-phase="1">Finish pose</button></div>';
+  const demo=poses[id]?'<div class="demo" id="demo" role="img" aria-label="'+exercise[1]+' movement demonstration">'+drawing(id,0,true)+'</div>'+
+    '<div class="demo-actions"><button class="secondary" data-action="animate" aria-pressed="false">'+icon('play')+'Play demo</button><button class="quiet" data-action="pose" data-phase="0">Start pose</button><button class="quiet" data-action="pose" data-phase="1">Finish pose</button></div>':'';
   const floor=floorGuide[id]?'<p class="equipment-location">'+floorGuide[id]+'</p>':'';
   if (!guide&&!video) return floor+demo;
   const panels=[];
+  if (exerciseStills.has(id)) {
+    panels.push(['photo-pane','Exercise photo','<figure class="equipment-photo exercise-still"><img src="./media/exercise/'+id+'.webp" alt="'+clean(exercise[1]+' demonstrated in the training video')+'">'+
+      '<figcaption>Still from <a href="'+exerciseVideoUrl(video)+'" target="_blank" rel="noopener noreferrer">'+clean(video.channel||video.title)+'</a></figcaption></figure>']);
+  }
   if (guide) {
     const [key,location]=guide;
     const photo=equipmentPhotos[key];
@@ -153,18 +158,22 @@ function exerciseVisual(exercise) {
       '<p class="equipment-location">'+location+'</p>']);
   }
   if (video) panels.push(['video-pane','Real video','<div class="video-frame" id="video-frame"></div>'+
-    '<div class="video-credit"><span>'+clean(video.channel)+'</span><a href="https://www.youtube.com/watch?v='+video.id+(video.start?'&amp;t='+video.start+'s':'')+'" target="_blank" rel="noopener noreferrer">Watch on YouTube</a></div>'+
+    '<div class="video-credit"><span>'+clean(video.channel||video.title)+'</span><a href="'+exerciseVideoUrl(video)+'" target="_blank" rel="noopener noreferrer">Watch on YouTube</a></div>'+
     (video.note?'<p class="equipment-location">'+clean(video.note)+'</p>':'')]);
-  panels.push(['demo-pane','Animation',demo]);
-  const first=guide?'equipment-pane':'demo-pane';
+  if (demo) panels.push(['demo-pane','Animation',demo]);
+  const first=panels[0][0];
   return floor+'<div class="visual-switch" role="group" aria-label="Exercise visual">'+panels.map(([pane,label])=>
     '<button class="secondary" data-visual="'+pane+'" aria-controls="'+pane+'" aria-pressed="'+(pane===first)+'">'+label+'</button>').join('')+
     '</div>'+panels.map(([pane,,content])=>'<div id="'+pane+'" class="exercise-visual-pane"'+(pane===first?'':' hidden')+'>'+content+'</div>').join('');
 }
+function exerciseVideoUrl(video) {
+  return 'https://www.youtube.com/watch?v='+video.id+(video.start?'&amp;t='+video.start+'s':'');
+}
 function switchVisual(pane) {
   dialog.querySelectorAll('.exercise-visual-pane').forEach(panel=>{panel.hidden=panel.id!==pane;});
   dialog.querySelectorAll('[data-visual]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.visual===pane)));
-  if (pane!=='demo-pane') stopDemo(dialog.querySelector('[data-action="animate"]'));
+  const animationButton=dialog.querySelector('[data-action="animate"]');
+  if (pane!=='demo-pane' && animationButton) stopDemo(animationButton);
   const frameHost=dialog.querySelector('#video-frame');
   if (!frameHost) return;
   if (pane!=='video-pane') {
@@ -263,8 +272,8 @@ function workout() {
     '<header class="workout-heading"><div><span class="eyebrow">DAY '+(session.day+1)+' · '+(session.mode==='express'?'30-MINUTE PLAN':'WORKOUT IN PROGRESS')+'</span><h1>'+day.name+'</h1></div><span class="workout-count"><strong>'+count.done+' / '+count.total+'</strong> sets saved</span></header>'+
     '<progress class="session-progress" max="'+count.total+'" value="'+count.done+'" aria-label="Workout sets saved"></progress>'+workoutWarmup(session)+
     '<div class="guided-grid"><section class="panel exercise-workbench" aria-labelledby="workout-exercise"><div class="workbench-head">'+thumb(exercise)+'<div><p>Exercise '+(cursor+1)+' of '+day.exercises.length+'</p><h2 id="workout-exercise" tabindex="-1">'+clean(exercise[1])+'</h2><span>'+clean(exercise[2])+' · '+exerciseDose(exercise)+'</span></div></div>'+
-    '<div class="workbench-tools">'+(exerciseDefinitions.has(exercise[0])?'<button class="quiet workbench-demo" data-exercise="'+exercise[0]+'" data-demo-only="true">'+icon('play')+(equipmentGuide[exercise[0]]?'Photo and video':'Watch demo')+'</button>':(exercise[6]?'<p class="cue">'+clean(exercise[6])+'</p>':''))+
-    (sessionVariants(session,cursor).length>1?'<button class="quiet" data-action="swap">'+icon('repeat')+'Swap exercise</button>':'')+'</div>'+
+    '<div class="workbench-tools">'+(exerciseVideos[exercise[0]]||poses[exercise[0]]?'<button class="quiet workbench-demo" data-exercise="'+exercise[0]+'" data-demo-only="true">'+icon('play')+(equipmentGuide[exercise[0]]||exerciseStills.has(exercise[0])?'Photo and video':'Watch demo')+'</button>':'')+
+    substitutionButton(session,cursor)+'</div>'+
     workoutCoachCue(exercise)+'<div class="section-title workbench-sets"><h3>'+(exercise[0]==='treadmill'?'Log your treadmill walk':'Log your sets')+'</h3><span>'+(exercise[0]==='treadmill'?(saved?'Saved':'Timed exercise'):saved+' / '+exercise[3]+' saved')+'</span></div>'+
     (previousVariantSets?'<p class="modal-meta">'+previousVariantSets+' saved under another variation. '+Math.max(0,exercise[3]-saved)+' planned sets left.</p>':'')+setEditor(exercise)+
     (exercise[0]==='treadmill'?'':'<div class="workbench-rest">'+restPanel(exercise[0]==='sprint')+automaticRestControls()+'</div>')+
@@ -282,7 +291,7 @@ function library() {
 }
 function libraryResults() {
   const matches=exerciseCatalog().filter(({exercise,days})=>(libraryFilter===-1||days.has(libraryFilter)||(libraryFilter===-2&&isFavorite(exercise[0])))&&exercise.slice(1,3).join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-  return matches.length ? matches.map(({exercise:e})=>'<button class="library-card" data-exercise="'+e[0]+'">'+thumb(e)+'<span class="lib-title"><span><strong>'+clean(e[1])+'</strong><small>'+clean(e[2])+'</small></span><span class="exercise-play">'+icon(exerciseDefinitions.has(e[0])?'play':'info')+'</span></span></button>').join('') : '<p class="muted">'+(libraryFilter===-2&&!query.trim()?'Save exercises with the heart button to find them here.':'No exercises match your search.')+'</p>';
+  return matches.length ? matches.map(({exercise:e})=>'<button class="library-card" data-exercise="'+e[0]+'">'+thumb(e)+'<span class="lib-title"><span><strong>'+clean(e[1])+'</strong><small>'+clean(e[2])+'</small></span><span class="exercise-play">'+icon(exerciseVideos[e[0]]||poses[e[0]]?'play':'info')+'</span></span></button>').join('') : '<p class="muted">'+(libraryFilter===-2&&!query.trim()?'Save exercises with the heart button to find them here.':'No exercises match your search.')+'</p>';
 }
 function history() {
   const total=state.history.reduce((n,s)=>n+counts(s).done,0);
@@ -321,8 +330,8 @@ function modal(title,body) {
 function setType(exercise) {
   const id=exercise[0];
   return {
-    amount:id==='plank'||id==='treadmill'?'Seconds':id==='sprint'?'Meters':'Reps',
-    canWeight:!['sprint','plank','jump','throw','vertical','treadmill'].includes(id)
+    amount:id==='walk-floor'?'Minutes':id==='plank'||id==='treadmill'?'Seconds':id==='sprint'?'Meters':'Reps',
+    canWeight:!['sprint','plank','jump','throw','vertical','treadmill'].includes(id)&&!unweightedAlternatives.has(id)
   };
 }
 function lastWorkout(exercise,canCopy) {
@@ -335,7 +344,11 @@ function lastWorkout(exercise,canCopy) {
 }
 function setEditor(exercise) {
   const [id,,,total]=exercise;
-  if (id==='treadmill') return treadmillEditor(exercise);
+  const space=availableSetSpace(state.active,id);
+  if (id==='treadmill') {
+    return space||treadmillEntry(state.active) ? treadmillEditor(exercise) :
+      '<p class="cue">Your walking time is already recorded under the substitute exercise.</p>';
+  }
   const {amount,canWeight}=setType(exercise);
   const tracked=state.active.sets[id]??[];
   const suggestion=weightSuggestion(state.history,exercise);
@@ -345,24 +358,29 @@ function setEditor(exercise) {
     Array.from({length:total},(_,index)=>{
       const n=index+1;
       const set=tracked[index];
-      return '<div class="set-row"><strong>Set '+n+'</strong><label>'+amount+'<input data-set="'+index+'" data-field="amount" type="number" min="0" max="999" inputmode="numeric" placeholder="'+exercise[4]+'" value="'+clean(set?.amount)+'"></label>'+
+      return '<div class="set-row"><strong>Set '+n+'</strong><label>'+amount+'<input data-set="'+index+'" data-field="amount" type="number" min="0" max="999" inputmode="'+(id==='walk-floor'?'decimal':'numeric')+'"'+(id==='walk-floor'?' step="any"':'')+' placeholder="'+exercise[4]+'" value="'+clean(set?.amount)+'"></label>'+
         (canWeight?'<label>Weight (lb)<input data-set="'+index+'" data-field="weight" type="number" min="0" max="9999" step="any" inputmode="decimal" placeholder="—" value="'+clean(set?.weight)+'"></label>':'')+
-        '<button class="set-check" data-log="'+index+'" aria-label="'+(set?.done?'Unsave set ':'Save set ')+n+'" aria-pressed="'+!!set?.done+'">'+icon('check')+'<span>'+(set?.done?'Saved':'Save set')+'</span></button></div>';
+        '<button class="set-check" data-log="'+index+'" aria-label="'+(set?.done?'Unsave set ':'Save set ')+n+'" aria-pressed="'+!!set?.done+'"'+(!set?.done&&!space?' disabled':'')+'>'+icon('check')+'<span>'+(set?.done?'Saved':'Save set')+'</span></button></div>';
     }).join('')+'</div>'+comparisonRows(exercise,lastSets(id),tracked)+(canWeight?effortControls(id):'')+'</div>';
 }
-function openExercise(id,demoOnly=false) {
-  const activeExercise=state.active&&sessionDay(state.active).exercises.find(exercise=>exercise[0]===id);
-  const exercise=activeExercise??trainingDays()[dayIndex].exercises.find(item=>item[0]===id)??allExerciseDefinitions(state).get(id);
+function openExercise(id,demoOnly=false,swapIndex=null) {
+  const activeIndex=state.active ? sessionDay(state.active).exercises.findIndex(exercise=>exercise[0]===id) : -1;
+  const activeExercise=activeIndex<0 ? null : sessionDay(state.active).exercises[activeIndex];
+  const exercise=swapIndex!==null ? sessionVariants(state.active,swapIndex).find(item=>item[0]===id) :
+    activeExercise??trainingDays()[dayIndex].exercises.find(item=>item[0]===id)??allExerciseDefinitions(state).get(id);
   if (!exercise) return;
   currentExercise=id;
   const mine=!demoOnly&&Boolean(activeExercise);
   modal(exercise[1],'<div class="exercise-meta"><p class="modal-meta">'+clean(exercise[2])+' · '+exerciseDose(exercise)+'</p>'+
     '<button class="quiet favorite-button" aria-pressed="'+isFavorite(id)+'" data-action="favorite">'+icon('heart')+'Favorite</button></div>'+
-    (mine?'<button class="primary log-shortcut" data-action="jump-to-sets">'+icon('check')+(id==='treadmill'?'Open timer':'Log sets')+'</button>':'')+exerciseVisual(exercise)+
+    (mine?'<div class="exercise-shortcuts"><button class="primary log-shortcut" data-action="jump-to-sets">'+icon('check')+(id==='treadmill'?'Open timer':'Log sets')+'</button>'+substitutionButton(state.active,activeIndex)+'</div>':'')+exerciseVisual(exercise)+
     (exercise[6]?'<h3>How to do it</h3><p class="cue">'+clean(exercise[6])+'</p>':'')+
     (mine?'<h3 id="log-heading" tabindex="-1">'+(id==='treadmill'?'Treadmill time':'Log your sets')+'</h3>'+setEditor(exercise)+
       (id==='treadmill'?'':'<div class="modal-rest"><span>'+icon('clock')+' <strong data-rest>'+clock(restEnd?restEnd-Date.now()+999:0)+'</strong></span><button class="secondary" data-rest-seconds="'+(id==='sprint'?90:60)+'">Start '+(id==='sprint'?90:60)+'s rest</button><button class="quiet" data-action="stop-rest">Reset</button></div>'):id==='treadmill'?'':lastWorkout(exercise,false))+
-    '<button class="primary wide" data-action="close">'+(demoOnly?'Back to workout':'Done')+'</button>');
+    (swapIndex===null?'<button class="primary wide" data-action="close">'+(demoOnly?'Back to workout':'Done')+'</button>':
+      '<div class="exercise-shortcuts"><button class="primary" data-replace-slot="'+swapIndex+'" data-swap="'+id+'">'+
+      (baseSessionDay(state.active).exercises[swapIndex][0]===id?'Restore original':'Use this exercise')+'</button>'+
+      '<button class="quiet" data-swap-slot="'+swapIndex+'">Back to substitutes</button></div>'));
   refreshTreadmill();
 }
 function record(id,index) {
@@ -430,7 +448,7 @@ function checkout() {
   const s=state.active;
   pauseTreadmill();
   const c=counts(s);
-  const pendingTime=!treadmillEntry(s)?treadmillSeconds(s):0;
+  const pendingTime=pendingTreadmillSeconds(s);
   modal('Finish workout','<p class="cue">'+sessionDay(s).name+' · '+c.done+' of '+c.total+' sets saved · '+clock(Date.now()-s.start)+'</p>'+
     (pendingTime?'<p class="modal-meta">Treadmill time '+clock(pendingTime*1000)+' will be included when you save this workout.</p>':'')+
     (c.done+(pendingTime?1:0)<c.total?'<p class="modal-meta">You can save this as a partial workout or return and log more sets.</p>':'')+
@@ -601,13 +619,36 @@ document.addEventListener('click', async event=>{
     state.matches.splice(Number(d.removeMatch),1);
     persist(); render(); showMatches(); return;
   }
-  if (d.swap && state.active) {
-    const index=state.active.cursor??0;
-    const options=sessionVariants(state.active,index);
-    if (!options.some(exercise=>exercise[0]===d.swap)) return;
-    state.active.swaps??={};
-    state.active.swaps[index]=d.swap;
-    persist(); dialog.close(); render(); screen.querySelector('#workout-exercise').focus({preventScroll:true});
+  if (d.previewSwap && state.active) {
+    const index=Number(d.previewSlot);
+    if (baseSessionDay(state.active).exercises[index] && sessionVariants(state.active,index).some(exercise=>exercise[0]===d.previewSwap)) {
+      openExercise(d.previewSwap,true,index);
+      dialog.querySelector('.visual-switch button')?.focus?.();
+    }
+    return;
+  }
+  if (d.swapSlot!==undefined && state.active) {
+    showSwap(Number(d.swapSlot));
+    return;
+  }
+  if (d.replaceSlot!==undefined && state.active) {
+    const session=state.active;
+    const index=Number(d.replaceSlot);
+    const current=sessionDay(session).exercises[index];
+    if (!current) return;
+    const options=sessionVariants(session,index);
+    const replacement=options.find(exercise=>exercise[0]===d.swap);
+    if (!replacement || replacement[0]===current[0]) return;
+    if (current[0]==='treadmill') pauseTreadmill();
+    session.swaps??={};
+    if (replacement[0]===options[0][0]) delete session.swaps[index];
+    else session.swaps[index]=replacement[0];
+    session.cursor=index;
+    view='workout';
+    persist();
+    render(true);
+    openExercise(replacement[0],true);
+    dialog.querySelector('.visual-switch button')?.focus?.();
     return;
   }
   if (d.effort && state.active) {
@@ -652,7 +693,14 @@ document.addEventListener('click', async event=>{
     const index=Number(d.log);
     const invalid=button.closest('.set-row').querySelector('input:invalid');
     if (invalid) { invalid.reportValidity(); return; }
-    const set=record(editor.dataset.setEditor,index);
+    const id=editor.dataset.setEditor;
+    const set=record(id,index);
+    if (!set.done && !availableSetSpace(state.active,id)) return;
+    if (!set.done && id==='walk-floor' && Number(set.amount)<=0) {
+      toast('Enter your walking time in minutes.');
+      button.closest('.set-row').querySelector('[data-field="amount"]')?.focus();
+      return;
+    }
     set.done=!set.done;
     if (set.done&&state.automaticRestSeconds) {
       restEnd=Date.now()+state.automaticRestSeconds*1000;
@@ -683,8 +731,8 @@ document.addEventListener('click', async event=>{
     case 'finish':
       if (!state.active) break;
       {
-        const elapsed=treadmillSeconds(state.active);
-        if (elapsed&&!treadmillEntry(state.active)) saveTreadmillTime(elapsed);
+        const elapsed=pendingTreadmillSeconds(state.active);
+        if (elapsed) saveTreadmillTime(elapsed);
         const {version,day,start,sets,swaps,effort,additions,treadmillTargetMinutes,mode}=state.active;
         state.history.unshift({version,day,start,sets,swaps,effort,additions,treadmillTargetMinutes,mode,end:Date.now(),rating:dialog.querySelector('#session-rating').value||undefined,notes:dialog.querySelector('#session-notes').value.trim()});
       }
@@ -734,7 +782,6 @@ document.addEventListener('click', async event=>{
       toast(filled?'Working weight filled in.':'No blank weights to fill.');
       break;
     }
-    case 'swap': if (state.active) showSwap(); break;
     case 'matches': showMatches(); break;
     case 'sync': showSync(); break;
     case 'sync-now': runSync(); break;

@@ -259,3 +259,29 @@ button, input, textarea, select { accent-color: var(--accent); }
   .exercise-amount { max-width: 62px; }
   .workout-dock button { font-size: .77rem; }
 }
+
+.exercise-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.exercise-shortcuts .log-shortcut { margin: 0; }
+.swap-card {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 14px;
+}
+.swap-card-heading { display: flex; align-items: center; gap: 12px; }
+.swap-card-heading .thumb { flex: none; }
+.swap-card-heading .modal-meta { margin: 4px 0 0; }
+.swap-card-heading .eyebrow { margin-bottom: 4px; }
+.swap-card-heading h3 { margin: 0; }
+.swap-card > .muted { font-size: .9rem; }
+.substitute-button { color: var(--accent); background: var(--accent-soft); }
+
+.swap-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.exercise-still img { height: auto; max-height: min(44vh, 320px); object-fit: contain; }
+.exercise-still-thumb img { object-fit: contain; }

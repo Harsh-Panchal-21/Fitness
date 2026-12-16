@@ -1,5 +1,16 @@
 // Start times are taken from the publisher's chapter list.
 const exerciseVideos = {
+  'push-up': {id:'WDIpL0pjun0',channel:'National Academy of Sports Medicine',title:'Push-up form and technique'},
+  'bodyweight-squat': {id:'n6VKu3CqdIM',channel:'QuickCoach',title:'Bodyweight squat demonstration'},
+  'walk-floor': {id:'Vlr6Ga5UVdw',title:'Walking technique and posture'},
+  'db-pullover': {id:'KMHZQBfMGS8',channel:'Fitway - Workout Trainer',title:'Dumbbell pullover on a flat bench'},
+  'db-reverse-fly': {id:'kFbx_KdzUKY',channel:'OriGym',title:'Bent-over dumbbell reverse fly'},
+  'db-curl': {id:'d_TfENBv38s',title:'Standing dumbbell biceps curl'},
+  'db-triceps': {id:'m4ujXuSuQ0I',channel:'MyTraining App',title:'Two-hand overhead dumbbell triceps extension'},
+  'band-pallof': {id:'wd8TgI3zZW0',channel:'Dubai Wala Coach',title:'Standing resistance-band Pallof press'},
+  'hamstring-walkout': {id:'7Ni46OtElu8',channel:'Therapeutic EDGE',title:'Hamstring bridge walkout'},
+  'lying-adduction': {id:'EIfuDxip26w',channel:'BEYOND Physical Therapy',title:'Side-lying hip adduction',note:'The demo supports the top knee on a block. You can also plant the top foot on the floor in front of the working leg.'},
+  'band-chop': {id:'2AvO-FyLiEY',channel:'Bodylastics',title:'High-to-low resistance-band wood chop',note:'The video uses a high anchor. You can start with the band secured at shoulder height.'},
   treadmill: {id:'S3N5cv5iKI8',channel:'KevTheTrainer',title:'How to use a treadmill at Planet Fitness'},
   'machine-chest': {id:'QOm_qH4O-88',channel:'KevTheTrainer',title:'Planet Fitness chest press setup and technique',start:9},
   'machine-row': {id:'TXPefiUFMvw',channel:'KevTheTrainer',title:'How to use the Planet Fitness seated row machine'},
@@ -32,3 +43,8 @@ const exerciseVideos = {
   jump: {id:'j30wp54JzMs',channel:'Gymkee Fitness Exercises',title:'Box jump with a step down'},
   incline: {id:'_NrQUYg7Nlc',channel:'National Academy of Sports Medicine',title:'How to do an incline dumbbell bench press'}
 };
+
+const exerciseStills = new Set([
+  'push-up','bodyweight-squat','walk-floor','db-pullover','db-reverse-fly','db-curl','db-triceps',
+  'band-pallof','hamstring-walkout','lying-adduction','band-chop','bench','chest-row','calf','goblet','incline'
+]);

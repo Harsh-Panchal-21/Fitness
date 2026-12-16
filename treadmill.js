@@ -15,6 +15,10 @@ function treadmillEntry(session) {
 function treadmillDuration(session) {
   return Number(treadmillEntry(session)?.amount)||0;
 }
+function pendingTreadmillSeconds(session) {
+  return !treadmillEntry(session) && availableSetSpace(session,'treadmill')
+    ? treadmillSeconds(session) : 0;
+}
 function treadmillTarget(exercise) {
   return exercise[4]+' min'+(exercise[7]?' · '+exercise[7]:'');
 }

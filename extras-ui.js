@@ -56,13 +56,30 @@ function showMatches() {
   modal('Sports calendar','<form id="match-form" class="match-form"><label>Sport<select name="sport"><option value="cricket">Cricket</option><option value="pickleball">Pickleball</option></select></label><label>Date<input name="date" type="date" required></label><label>Event name<input name="title" type="text" maxlength="80" placeholder="Optional"></label><button class="primary" type="submit">Add event</button></form>'+
     '<div class="match-items">'+(matches.length?matches.map(({match,index})=>'<div><span><strong>'+sportName(match)+' · '+clean(match.title)+'</strong><small>'+dateFormat.format(localDate(match.date))+'</small></span><button class="quiet" data-remove-match="'+index+'" aria-label="Remove '+clean(match.title)+' on '+dateFormat.format(localDate(match.date))+'">Remove</button></div>').join(''):'<p class="muted">No events added yet.</p>')+'</div>');
 }
-function showSwap() {
+function substitutionButton(session,index) {
+  if (index<0 || sessionVariants(session,index).length<2) return '';
+  const swapped=session.swaps?.[index];
+  return '<button class="quiet substitute-button" data-swap-slot="'+index+'">'+icon('repeat')+
+    (swapped?'Change exercise':'Equipment busy or unavailable?')+'</button>';
+}
+function showSwap(index) {
   const session=state.active;
-  const index=session.cursor??0;
   const current=sessionDay(session).exercises[index];
-  const options=sessionVariants(session,index);
-  modal('Swap exercise','<p class="cue">Choose equipment for this exercise. Any sets you already saved stay in this workout.</p><div class="swap-options">'+
-    options.map(exercise=>'<button class="exercise-row" data-swap="'+exercise[0]+'" aria-pressed="'+(exercise[0]===current[0])+'">'+thumb(exercise)+'<span class="exercise-label"><strong>'+exercise[1]+'</strong><small>'+exercise[2]+'</small></span><span class="exercise-amount">'+(exercise[0]===current[0]?'Current':targetLabel(exercise))+'</span></button>').join('')+'</div>');
+  if (!current) return;
+  const [original,...alternatives]=sessionVariants(session,index);
+  const choices=alternatives.filter(exercise=>exercise[0]!==current[0]);
+  if (current[0]!==original[0]) choices.push(original);
+  if (!choices.length) return;
+  const completed=sessionSlotDone(session,index);
+  modal('Choose a substitute','<p class="cue">Current exercise <strong>'+clean(current[1])+'</strong></p>'+
+    (completed?'<p class="modal-meta">'+completed+' of '+original[3]+' sets already saved. They’ll stay in this workout.</p>':'')+
+    '<div class="swap-options">'+choices.map((exercise,i)=>
+      '<article class="panel swap-card"><div class="swap-card-heading">'+thumb(exercise)+'<div>'+
+      '<p class="eyebrow">'+(exercise[0]===original[0]?'Original exercise':i===0?'Suggested substitute':'Alternative')+'</p>'+
+      '<h3>'+clean(exercise[1])+'</h3><p class="modal-meta">'+clean(exercise[2])+' · '+exerciseDose(exercise)+'</p></div></div>'+
+      '<p class="muted">'+clean(exercise[6])+'</p><div class="swap-card-actions"><button class="'+(i===0?'primary':'secondary')+'" data-replace-slot="'+index+'" data-swap="'+exercise[0]+'">'+
+      (exercise[0]===original[0]?'Restore original':'Use this exercise')+'</button>'+
+      '<button class="quiet" data-preview-slot="'+index+'" data-preview-swap="'+exercise[0]+'">'+icon('play')+'Photo and video</button></div></article>').join('')+'</div>');
 }
 function effortControls(id) {
   return '<div class="effort-controls"><span>How did the sets feel?</span><div class="filters" aria-label="Set effort">'+[['controlled','Controlled'],['challenging','Challenging'],['too-heavy','Too heavy']].map(([key,label])=>
