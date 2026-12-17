@@ -1655,3 +1655,139 @@ p {
         font-size: 12px;
     }
 }
+
+/* =========================================
+   COMPACT MOBILE HEADER
+========================================= */
+
+@media (max-width: 760px) {
+
+    .premium-app .top {
+        position: relative;
+        width: 100%;
+        height: auto;
+        padding-top: env(safe-area-inset-top, 0px);
+        background: #17365F;
+        border: none;
+    }
+
+    .premium-app .top-inner {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 64px;
+        padding: 10px 14px !important;
+        gap: 7px;
+    }
+
+    /* Compact brand */
+
+    .premium-app .brand {
+        flex: 1;
+        min-width: 0;
+        padding: 0 !important;
+        gap: 8px;
+        color: #FFFFFF;
+    }
+
+    .premium-app .brand .mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        flex-shrink: 0;
+    }
+
+    .premium-app .brand-copy {
+        font-size: 14px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .premium-app .brand small {
+        display: none !important;
+    }
+
+    /* Sports calendar and device sync */
+
+    .premium-app .rail-tools {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        width: auto !important;
+        flex: 0 0 auto;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none;
+        gap: 5px;
+    }
+
+    /* Compact icon-only shortcuts */
+
+    .premium-app .rail-tools button,
+    .premium-app .install {
+        display: grid !important;
+        place-items: center;
+        width: 36px !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        flex: 0 0 36px;
+        padding: 0 !important;
+        margin: 0 !important;
+        font-size: 0 !important;
+        gap: 0 !important;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #FFFFFF !important;
+        border-radius: 9px;
+    }
+
+    .premium-app .rail-tools button svg,
+    .premium-app .install svg {
+        width: 19px !important;
+        height: 19px !important;
+        color: #FFFFFF !important;
+    }
+
+    /* Remove duplicate dashboard header */
+
+    .premium-app .workspace-header,
+    .premium-app .workspace-footer,
+    .premium-app .nav-heading,
+    .premium-app .sidebar-footer {
+        display: none !important;
+    }
+
+    /* Proper mobile content spacing */
+
+    .premium-app .app-workspace {
+        margin: 0 !important;
+        width: 100% !important;
+        padding: 18px 14px 0 !important;
+    }
+
+    .premium-app #screen {
+        margin: 0 auto !important;
+        width: 100% !important;
+        padding: 0 0 90px !important;
+    }
+
+    .premium-app .training-heading {
+        margin-top: 0 !important;
+        margin-bottom: 16px !important;
+    }
+
+    .premium-app .training-heading h1 {
+        font-size: 28px !important;
+    }
+
+    /* Keep active workout controls visible */
+
+    .premium-app #screen:has(.workout-dock),
+    .premium-app #screen:has(.active-dock) {
+        padding-bottom: calc(
+            160px + env(safe-area-inset-bottom, 0px)
+        ) !important;
+    }
+}
