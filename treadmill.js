@@ -35,7 +35,7 @@ function treadmillEditor(exercise) {
     '<details class="treadmill-manual"><summary>Enter console time manually</summary><p class="muted">Use the time shown on the treadmill if you forgot to start the app timer.</p><div>'+
     '<label>Minutes<input data-treadmill-minutes type="number" min="0" max="1439" step="1" inputmode="numeric" placeholder="8"></label>'+
     '<label>Seconds<input data-treadmill-seconds type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></label>'+
-    '<button class="quiet" data-action="treadmill-manual">Save entered time</button></div></details></section>';
+    '<button class="quiet" data-action="treadmill-manual">Save entered time</button></div></details>'+timerSettings()+'</section>';
 }
 function refreshTreadmill() {
   if (!state.active) return;
@@ -44,6 +44,12 @@ function refreshTreadmill() {
   const seconds=Math.floor(elapsed/1000);
   const running=timer?.since!=null;
   const saved=treadmillEntry(state.active);
+  const exercise=sessionDay(state.active).exercises.find(item=>item[0]==='treadmill');
+  if (running && exercise && !treadmillAlerted && seconds>=Number(exercise[4])*60) {
+    treadmillAlerted=true;
+    playTimerSound();
+    toast('Treadmill target reached.');
+  }
   document.querySelectorAll('[data-treadmill-editor]').forEach(editor=>{
     editor.querySelector('[data-treadmill-time]').textContent=clock(seconds*1000);
     editor.querySelector('[data-treadmill-progress]').value=seconds;
@@ -85,6 +91,7 @@ function treadmillAction(button) {
   const timer=treadmillState();
   if (button.dataset.action==='treadmill-toggle') {
     if (timer.since===null) {
+      armTimerAudio();
       timer.since=Date.now();
       persist();
     } else pauseTreadmill();

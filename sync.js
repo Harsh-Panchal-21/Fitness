@@ -9,7 +9,7 @@ let syncConflict=false;
 function syncSnapshot() {
   return {
     format:'crease-strength-backup',version:1,active:null,history:state.history,
-    favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},
+    favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},timerSound:state.timerSound,
     cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,
     trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness
   };

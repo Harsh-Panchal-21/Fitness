@@ -13,7 +13,7 @@ const alternativeExercises = [
   ['band-chop','Resistance-band wood chop','Resistance band · Secure shoulder-height anchor',3,'8','each side','Stand sideways to the anchor and pull the band diagonally toward the far hip as you turn your chest and hips. Return slowly and switch sides.']
 ];
 
-const swapOptions = {
+const legacySwapOptions = {
   'machine-chest':['bench','push-up'],
   'seated-row':['machine-row','chest-row'],
   'seated-calf':['calf'],
@@ -32,35 +32,76 @@ const swapOptions = {
   woodchop:['band-chop']
 };
 
-const unweightedAlternatives = new Set(['push-up','bodyweight-squat','walk-floor','band-pallof','band-chop','hamstring-walkout','lying-adduction']);
+const unweightedAlternatives = new Set(['assist-pull','push-up','incline-push','close-push','step-up','one-calf','side-lunge','band-adduct','dead-bug','bird-dog','one-bridge','ball-curl','band-face','band-curl','band-triceps','shuffle','recumbent','elliptical','upright-bike','march','push-up','bodyweight-squat','walk-floor','band-pallof','band-chop','hamstring-walkout','lying-adduction']);
 
 const exerciseDefinitions = new Map([...originalDays,...planetFitnessDays]
-  .flatMap(day=>day.exercises).concat(alternativeExercises).map(exercise=>[exercise[0],exercise]));
+  .flatMap(day=>day.exercises).concat(alternativeExercises,trainingCatalog.map(([id,name,equipment,target,unit,cue])=>[id,name,equipment,unit==='minutes'?1:2,target,unit,cue])).map(exercise=>[exercise[0],exercise]));
 
 function baseSessionDay(session) {
   const day=programDays(session.version)[session.day];
+  if (session.planExercises) return {...day,exercises:session.planExercises};
   if (!session.additions?.length && !session.treadmillTargetMinutes && session.mode!=='express') return day;
   const exercises=[...day.exercises,...(session.additions??[])];
   const withTarget=applyTreadmillTarget(exercises,session.treadmillTargetMinutes);
   return {...day,exercises:session.mode==='express'?expressPlan(session.day,withTarget):withTarget};
 }
-function plannedOptions(exercise) {
-  return [exercise,...(swapOptions[exercise[0]]??[]).map(id=>{
-    const alternative=[...exerciseDefinitions.get(id)];
-    // Keep the planned number of working sets, and use the variation's rep target.
-    alternative[3]=exercise[3];
-    if (id==='walk-floor') alternative[4]=exercise[4];
-    return alternative;
-  })];
+function replacementExercise(base,id) {
+  const exercise=[...exerciseDefinitions.get(id)];
+  exercise[3]=base[3];
+  if (exercise[5]==='minutes' && (base[5]==='minutes'||base[0]==='treadmill')) exercise[4]=base[4];
+  return exercise;
+}
+function replacementIds(exercise,day) {
+  const id=exercise[0];
+  const related=movementGroups.find(group=>group.includes(id))??[];
+  const similar=[...new Set([...(legacySwapOptions[id]??[]),...related])].filter(item=>item!==id);
+  return {similar,other:daySuggestions[day].filter(item=>item!==id&&!similar.includes(item))};
+}
+function replacementChoices(exercise,day,isAvailable) {
+  const {similar,other}=replacementIds(exercise,day);
+  const matches=similar.filter(isAvailable).slice(0,6);
+  const fallback=other.filter(isAvailable).slice(0,Math.max(0,4-matches.length));
+  return [...matches.map(id=>({exercise:replacementExercise(exercise,id),similar:true})),
+    ...fallback.map(id=>({exercise:replacementExercise(exercise,id),similar:false}))];
+}
+function plannedOptions(exercise,day) {
+  const {similar}=replacementIds(exercise,day);
+  return [exercise,...similar.map(id=>replacementExercise(exercise,id))];
+}
+function legacySessionVariants(exercises,index) {
+  const used=new Set(exercises.map(exercise=>exercise[0]));
+  for (const earlier of exercises.slice(0,index)) {
+    for (const option of legacySwapOptions[earlier[0]]??[]) used.add(option);
+  }
+  const base=exercises[index];
+  return [base,...(legacySwapOptions[base[0]]??[]).filter(id=>!used.has(id)).map(id=>replacementExercise(base,id))];
+}
+function workoutReplacements(session,index) {
+  const exercises=baseSessionDay(session).exercises;
+  if (!session.planExercises) return legacySessionVariants(exercises,index).slice(1).map(exercise=>({exercise,similar:true}));
+  const used=new Set(exercises.map(exercise=>exercise[0]));
+  return replacementChoices(exercises[index],session.day,id=>!used.has(id)&&
+    (session.variantOwners?.[id]===undefined||session.variantOwners[id]===index));
 }
 function sessionVariants(session,index) {
   const exercises=baseSessionDay(session).exercises;
-  const used=new Set(exercises.map(exercise=>exercise[0]));
-  for (const earlier of exercises.slice(0,index)) {
-    for (const option of swapOptions[earlier[0]]??[]) used.add(option);
-  }
-  const [base,...options]=plannedOptions(exercises[index]);
-  return [base,...options.filter(exercise=>!used.has(exercise[0]))];
+  if (!session.planExercises) return legacySessionVariants(exercises,index);
+  const base=exercises[index];
+  const ids=Object.entries(session.variantOwners??{}).filter(([,owner])=>owner===index).map(([id])=>id);
+  return [base,...ids.map(id=>replacementExercise(base,id))];
+}
+function upgradeActivePlan(session) {
+  if (!session||session.planExercises) return;
+  const exercises=baseSessionDay(session).exercises;
+  const owners={};
+  exercises.forEach((base,index)=>{
+    for (const exercise of legacySessionVariants(exercises,index).slice(1)) {
+      if (session.swaps?.[index]===exercise[0]||session.sets[exercise[0]]||session.effort?.[exercise[0]]) owners[exercise[0]]=index;
+    }
+  });
+  session.planExercises=exercises;
+  session.variantOwners=owners;
+  session.skipped=[];
 }
 function savedSets(session,id) {
   return (session.sets[id]??[]).filter(set=>set?.done);
@@ -70,12 +111,12 @@ function sessionSlotDone(session,index) {
 }
 function availableSetSpace(session,id) {
   const index=sessionDay(session).exercises.findIndex(exercise=>exercise[0]===id);
-  if (index<0) return false;
+  if (index<0||session.skipped?.includes(index)) return false;
   return sessionSlotDone(session,index)<baseSessionDay(session).exercises[index][3];
 }
 function sessionLogExercises(session) {
   return baseSessionDay(session).exercises.flatMap((base,index)=>
-    sessionVariants(session,index).filter(exercise=>exercise[0]===(session.swaps?.[index]??base[0])||savedSets(session,exercise[0]).length));
+    sessionVariants(session,index).filter(exercise=>savedSets(session,exercise[0]).length||(!session.skipped?.includes(index)&&exercise[0]===(session.swaps?.[index]??base[0]))));
 }
 function recentExerciseSets(history,id) {
   return history.map(session=>({session,sets:savedSets(session,id)})).filter(item=>item.sets.length);
@@ -106,7 +147,7 @@ function validDateKey(value) {
   return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&dateKey(localDate(value))===value;
 }
 function matchSchedule(matches,today=new Date()) {
-  const next=(matches??[]).filter(match=>match.date>=dateKey(today)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const next=(matches??[]).filter(match=>!match.minutes&&match.date>=dateKey(today)).sort((a,b)=>a.date.localeCompare(b.date))[0];
   if (!next) return null;
   const legsBy=localDate(next.date);
   legsBy.setDate(legsBy.getDate()-3);
@@ -114,7 +155,9 @@ function matchSchedule(matches,today=new Date()) {
 }
 function backupMatch(match) {
   if (!match||!validDateKey(match.date)||typeof match.title!=='string'||!match.title.trim()||match.title.length>80) throw new Error('The backup contains an invalid match.');
-  return {date:match.date,title:match.title.trim(),sport:match.sport==='pickleball'?'pickleball':'cricket'};
+  const minutes=Number(match.minutes??0);
+  if (!Number.isInteger(minutes)||minutes<0||minutes>1440) throw new Error('The backup contains invalid sports time.');
+  return {date:match.date,title:match.title.trim(),sport:match.sport==='pickleball'?'pickleball':'cricket',...(minutes?{minutes}:{})};
 }
 function backupSession(value,finished) {
   if (!value||!Number.isInteger(value.day)||!planetFitnessDays[value.day]||!Number.isFinite(value.start)||value.start<0||value.start>8640000000000000||
@@ -127,6 +170,19 @@ function backupSession(value,finished) {
     session.treadmillTargetMinutes=value.treadmillTargetMinutes;
   }
   session.additions=normalizeAdditions(value.additions??[],programDays(value.version)[value.day].exercises);
+  if (value.planExercises!==undefined) {
+    session.planExercises=normalizeAdditions(value.planExercises,[]);
+    if (!session.planExercises.length||session.planExercises.length>100) throw new Error('The backup contains an invalid workout plan.');
+    session.variantOwners={};
+    const previousIds=new Set(session.planExercises.map(exercise=>exercise[0]));
+    for (const [id,index] of Object.entries(value.variantOwners??{})) {
+      const exercise=session.planExercises[index];
+      if (!Number.isInteger(index)||!exercise||previousIds.has(id)||!exerciseDefinitions.has(id)) throw new Error('The backup contains an invalid substitution.');
+      session.variantOwners[id]=index;
+    }
+    session.skipped=[...new Set(value.skipped??[])];
+    if (session.skipped.some(index=>!Number.isInteger(index)||!session.planExercises[index])) throw new Error('The backup contains an invalid skipped exercise.');
+  }
   const day=baseSessionDay(session);
   const allowed=new Map(day.exercises.flatMap((_,index)=>sessionVariants(session,index)).map(exercise=>[exercise[0],exercise]));
   if (!value.sets||typeof value.sets!=='object'||Array.isArray(value.sets)) throw new Error('The backup is missing exercise sets.');
@@ -186,13 +242,15 @@ function mergeBackup(current,raw) {
     matches.set(match.date+' '+sportName(match)+' '+match.title,match);
   }
   const trainingAdditions=mergeTrainingAdditions(current,backup.trainingAdditions);
+  const trainingOverrides=mergeTrainingOverrides(current,backup.trainingOverrides);
+  const timerSound=current.timerSound??(typeof backup.timerSound==='boolean'?backup.timerSound:undefined);
   const canRestoreActive=active&&!current.active&&!history.has(key(active));
   const importedSettings=parseCardioSettings(backup.cardioSettings);
   const automaticRestSeconds=current.automaticRestSeconds??([0,60,90,120].includes(backup.automaticRestSeconds)?backup.automaticRestSeconds:undefined);
   const importedProfile=parseTrainerProfile(backup.trainerProfile);
   const importedReadiness=parseTrainerReadiness(backup.trainerReadiness);
   const trainerReadiness=current.trainerReadiness?.date>=(importedReadiness?.date??'')?current.trainerReadiness:importedReadiness;
-  const merged={...current,trainerProfile:current.trainerProfile??importedProfile,trainerReadiness,automaticRestSeconds,cardioSettings:current.cardioSettings??importedSettings,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],trainingAdditions};
+  const merged={...current,trainerProfile:current.trainerProfile??importedProfile,trainerReadiness,automaticRestSeconds,cardioSettings:current.cardioSettings??importedSettings,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],trainingAdditions,trainingOverrides,timerSound};
   const known=allExerciseDefinitions(merged);
   const favorites=new Set(current.favorites??[]);
   for (const id of backup.favorites) {

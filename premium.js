@@ -17,13 +17,13 @@ function sportName(event) {
   return event.sport === 'pickleball' ? 'Pickleball' : 'Cricket';
 }
 
-function workoutDock(exercise, cursor, final) {
+function workoutDock(exercise, next) {
   const pending = availableSetSpace(state.active,exercise[0]) ? Array.from({length:exercise[3]},(_,index)=>index).find(index=>!state.active.sets[exercise[0]]?.[index]?.done) : undefined;
   const strength = exercise[0] !== 'treadmill';
   return '<div class="workout-dock" aria-label="Quick workout actions"><div class="workout-dock-time"><small>Rest</small><strong data-rest>00:00</strong></div>'+
     (strength&&pending!==undefined?'<button class="primary" data-quick-set="'+pending+'">Save set '+(pending+1)+'</button>':'')+
-    (final?'<button class="'+(pending===undefined||!strength?'primary':'secondary')+'" data-action="checkout">Finish</button>':
-    '<button class="'+(pending===undefined||!strength?'primary':'secondary')+'" data-workout-step="'+(cursor+1)+'">Next exercise</button>')+'</div>';
+    (next<0?'<button class="'+(pending===undefined||!strength?'primary':'secondary')+'" data-action="checkout">Finish</button>':
+    '<button class="'+(pending===undefined||!strength?'primary':'secondary')+'" data-workout-step="'+next+'">Next exercise</button>')+'</div>';
 }
 
 function automaticRestControls() {
@@ -66,10 +66,14 @@ function showWorkoutRecap(session) {
 
 function startWorkout(mode) {
   if (state.active) return;
+  const plan=scheduledDay(state,dayIndex,mode).exercises;
+  if (!plan.length) { toast('Add an exercise or start the full workout.'); return; }
+  armTimerAudio();
+  treadmillAlerted=false;
   state.active = {
     version:programVersion, day:dayIndex, start:Date.now(), cursor:0, sets:{}, restUntil:0,
     treadmillTargetMinutes:state.cardioSettings?.targets[dayIndex],
-    additions:mode==='express'?[]:scheduledAdditions(state,dayIndex).map(exercise=>[...exercise])
+    planExercises:plan.map(exercise=>[...exercise]),variantOwners:{},skipped:[]
   };
   if (mode==='express') state.active.mode='express';
   restEnd=0;

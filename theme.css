@@ -285,3 +285,70 @@ button, input, textarea, select { accent-color: var(--accent); }
 .swap-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .exercise-still img { height: auto; max-height: min(44vh, 320px); object-fit: contain; }
 .exercise-still-thumb img { object-fit: contain; }
+
+.weekly-overview {
+  margin-top: 18px;
+  padding: clamp(14px, 2.3vw, 23px);
+}
+.weekly-overview .activity-days { gap: clamp(3px, 1vw, 10px); }
+.weekly-overview .activity-day {
+  min-width: 0;
+  border-radius: 12px;
+  min-height: 68px;
+  padding-inline: 2px;
+}
+.weekly-overview .activity-day[aria-current="date"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.weekly-overview .activity-day[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.day-markers, .week-legend, .week-legend span { display: flex; gap: 5px; align-items: center; }
+.day-markers { justify-content: center; height: 8px; }
+.day-markers i, .week-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.day-gym { background: var(--accent); }
+.day-cricket { background: #28547e; }
+.day-pickleball { background: #7d4790; }
+.week-legend { color: var(--muted); gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: .82rem; }
+.week-selection { margin-top: 14px; font-size: .9rem; }
+.week-selection ul { margin: 5px 0 0; padding-left: 1.2rem; }
+.week-totals {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.week-totals > div {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  background: var(--lift);
+  border-radius: 11px;
+  padding: 10px;
+}
+.week-totals span { color: var(--muted); font-size: .8rem; }
+.week-totals strong { font-variant-numeric: tabular-nums; }
+.schedule-suggestions {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+.suggestion-card { display: grid; align-content: start; gap: 7px; padding: 10px; }
+.suggestion-card .thumb { width: 100%; height: 80px; }
+.suggestion-card small { color: var(--muted); }
+.suggestion-card button { padding-inline: 5px; min-height: 41px; line-height: 1.15; }
+.sport-actions, .timer-settings { display: flex; flex-wrap: wrap; gap: 6px; }
+.timer-settings { margin-top: 8px; }
+.swap-options { margin-top: 12px; }
+.schedule-item > .thumb { flex: none; }
+@media (max-width: 480px) {
+  .weekly-overview .section-title { align-items: start; }
+  .weekly-overview .section-title .quiet { padding-inline: 8px; font-size: .78rem; }
+  .weekly-overview h2 { font-size: 1.13rem; }
+  .weekly-overview .activity-day { min-height: 60px; }
+  .weekly-overview .activity-day strong { font-size: 1rem; }
+  .week-totals span { font-size: .72rem; }
+  .week-totals > div { padding: 7px; }
+  .suggestion-card .thumb { height: 64px; }
+  .schedule-item { flex-wrap: wrap; }
+}

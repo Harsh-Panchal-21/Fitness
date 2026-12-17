@@ -46,5 +46,10 @@ const exerciseVideos = {
 
 const exerciseStills = new Set([
   'push-up','bodyweight-squat','walk-floor','db-pullover','db-reverse-fly','db-curl','db-triceps',
-  'band-pallof','hamstring-walkout','lying-adduction','band-chop','bench','chest-row','calf','goblet','incline'
+  'band-pallof','hamstring-walkout','lying-adduction','band-chop','bench','chest-row','calf','goblet','incline','plank','throw','jump','vertical','sprint'
 ]);
+
+for (const [id,name,,,,,video,channel] of trainingCatalog) {
+  exerciseVideos[id]={id:video,title:name+' demonstration',channel};
+  exerciseStills.add(id);
+}
