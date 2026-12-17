@@ -1537,3 +1537,121 @@ p {
         min-height: 56px;
     }
 }
+
+/* =========================================
+   DYNAMIC SET CONTROLS
+========================================= */
+
+.premium-app .dynamic-set-controls {
+    margin: 18px 0;
+    padding: 18px;
+    background: #F3F6FB;
+    border: 1px solid #E1E7F0;
+    border-radius: 14px;
+}
+
+.premium-app .dynamic-set-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.premium-app .dynamic-set-summary strong {
+    color: #17365F;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.premium-app .dynamic-set-summary small {
+    color: #71839C;
+    font-size: 12px;
+}
+
+.premium-app .dynamic-set-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+/* ADD SET BUTTON */
+
+.premium-app .dynamic-set-actions .add-set-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    background: #17365F !important;
+    color: #FFFFFF !important;
+    border: 1px solid #17365F;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.premium-app .add-set-btn * {
+    color: #FFFFFF !important;
+}
+
+.premium-app .dynamic-set-actions .add-set-btn:hover {
+    background: #254B7C !important;
+}
+
+/* REMOVE SET BUTTON */
+
+.premium-app .dynamic-set-actions .remove-set-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    background: #FFFFFF !important;
+    color: #17365F !important;
+    border: 1px solid #E1E7F0;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.premium-app .remove-set-btn:hover {
+    border-color: #17365F;
+}
+
+.premium-app .dynamic-set-actions svg {
+    width: 18px;
+    height: 18px;
+}
+
+.premium-app .dynamic-set-actions button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.premium-app .dynamic-set-note {
+    color: #71839C;
+    font-size: 11px;
+    text-align: center;
+    margin: 12px 0 0;
+}
+
+/* MOBILE RESPONSIVE */
+
+@media (max-width: 760px) {
+
+    .premium-app .dynamic-set-controls {
+        padding: 12px;
+        margin: 14px 0;
+    }
+
+    .premium-app .dynamic-set-actions {
+        gap: 7px;
+    }
+
+    .premium-app .dynamic-set-actions button {
+        min-height: 46px;
+        padding: 10px;
+        font-size: 12px;
+    }
+}

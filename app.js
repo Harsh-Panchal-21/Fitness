@@ -282,8 +282,8 @@ function training() {
       '<h2 id="featured-workout">'+clean(featureDay.name)+'</h2>'+
       '<div class="feature-meta"><span>'+icon('training')+featureDay.exercises.length+' exercises</span>'+
       (active?'<span>'+icon('clock')+'<span data-elapsed>'+clock(Date.now()-active.start)+'</span></span>':'')+'</div>'+
-      '<div class="feature-actions"><button class="primary" data-action="'+(active?'resume':'checkin')+'">'+icon('play')+(active?'Resume workout':'Start workout')+'</button>'+
-      (!active?'<button class="quiet feature-quick" data-express-day="'+dayIndex+'">30-minute plan</button>':'')+'</div></div></section>'+
+      '<div class="feature-actions"><button class="primary" data-action="'+(active?'resume':'checkin')+'">'+icon('play')+(active?'Resume workout':'Start full workout')+'</button>'+
+      (!active?'<button class="quiet feature-quick" data-express-day="'+dayIndex+'">Quick workout · 30 min</button>':active.mode==='express'?'<button class="quiet feature-quick" data-action="expand-workout">Switch to full workout</button>':'')+'</div></div></section>'+
       '<div class="training-calendar" id="training-week">'+activityCalendar(true)+'</div></div>'+
     '<div class="training-body"><section class="training-plan" aria-labelledby="training-plan-title"><header class="training-section-title">'+
       '<h2 id="training-plan-title">Workout plan</h2>'+
@@ -326,8 +326,8 @@ function workout() {
   const saved=sessionSlotDone(session,cursor);
   const previousVariantSets=saved-savedSets(session,exercise[0]).length;
   return '<div class="workout-top"><button class="quiet" data-view="training">Back to plan</button><span class="workout-time">'+icon('clock')+'<span data-elapsed>'+clock(Date.now()-session.start)+'</span></span><button class="quiet" data-action="checkout">Finish workout</button></div>'+
-    '<header class="workout-heading"><div><span class="eyebrow">DAY '+(session.day+1)+' · '+(session.mode==='express'?'30-MINUTE PLAN':'WORKOUT IN PROGRESS')+'</span><h1>'+day.name+'</h1></div><span class="workout-count"><strong>'+count.done+' / '+count.total+'</strong> sets saved</span></header>'+
-    '<progress class="session-progress" max="'+Math.max(1,count.total)+'" value="'+count.done+'" aria-label="Workout sets saved"></progress>'+workoutWarmup(session)+
+    '<header class="workout-heading"><div><span class="eyebrow">DAY '+(session.day+1)+' · '+(session.mode==='express'?'30-MINUTE PLAN':'FULL WORKOUT IN PROGRESS')+'</span><h1>'+day.name+'</h1></div><span class="workout-count"><strong>'+count.done+' / '+count.total+'</strong> sets saved</span></header>'+
+    (session.mode==='express'?'<div class="panel expand-session"><p class="muted">Want to do the full plan? Your logged sets will be kept.</p><button class="secondary" data-action="expand-workout">Switch to full workout</button></div>':'')+'<progress class="session-progress" max="'+Math.max(1,count.total)+'" value="'+count.done+'" aria-label="Workout sets saved"></progress>'+workoutWarmup(session)+
     '<div class="guided-grid"><section class="panel exercise-workbench" aria-labelledby="workout-exercise"><div class="workbench-head">'+thumb(exercise)+'<div><p>Exercise '+(cursor+1)+' of '+day.exercises.length+'</p><h2 id="workout-exercise" tabindex="-1">'+clean(exercise[1])+'</h2><span>'+clean(exercise[2])+' · '+exerciseDose(exercise)+'</span></div></div>'+
     '<div class="workbench-tools">'+(exerciseVideo(exercise)||exercise[8]?.photo||poses[exercise[0]]?'<button class="quiet workbench-demo" data-exercise="'+exercise[0]+'" data-demo-only="true">'+icon('play')+(equipmentGuide[exercise[0]]||exerciseStills.has(exercise[0])||exercise[8]?.photo?'Exercise guide':'Watch demo')+'</button>':'')+
     substitutionButton(session,cursor)+'<button class="primary" data-schedule-add="'+session.day+'" data-workout-start="'+session.start+'">Add exercise</button></div>'+
@@ -399,6 +399,112 @@ function lastWorkout(exercise,canCopy) {
   return '<div class="last-workout"><div><strong>Last workout</strong><p>'+label+'</p></div>'+
     (canCopy?'<button class="secondary" data-action="copy-last">'+icon('repeat')+'Use last sets</button>':'')+'</div>';
 }
+// Per-session set counts. A substitute shares the base exercise's set budget.
+function setCountInfo(session,id) {
+  if (!session) return null;
+  const index=sessionDay(session).exercises.findIndex(exercise=>exercise[0]===id);
+  if (index<0||session.skipped?.includes(index)) return null;
+  const base=baseSessionDay(session).exercises[index];
+  const variants=sessionVariants(session,index);
+  // Treadmill slots, including a substitute for them, have a dedicated time budget.
+  if (variants.some(exercise=>exercise[0]==='treadmill')) return null;
+  const total=base[3], done=sessionSlotDone(session,index);
+  const trailingSaved=variants.some(exercise=>(session.sets[exercise[0]]??[]).slice(total-1).some(set=>set?.done));
+  return {index,base,variants,total,done,canAdd:total<20,canRemove:total>1&&done<total&&!trailingSaved};
+}
+
+function resizeWorkoutSets(session,id,change) {
+  if (change!==1&&change!==-1) throw new Error('Invalid set change.');
+  const info=setCountInfo(session,id);
+  if (!info) throw new Error('This exercise does not support changing sets.');
+  if (change===1&&!info.canAdd) throw new Error('An exercise can have up to 20 sets.');
+  if (change===-1&&!info.canRemove) throw new Error('Only the last unsaved set can be removed.');
+  upgradeActivePlan(session);
+  session.planExercises=session.planExercises.map(exercise=>[...exercise]);
+  const {index,total,variants}=info;
+  const updated=[...session.planExercises[index]];
+  updated[3]=total+change;
+  session.planExercises[index]=updated;
+  if (change===-1) {
+    for (const exercise of variants) {
+      const tracked=session.sets[exercise[0]];
+      if (tracked&&tracked.length>updated[3]) tracked.length=updated[3];
+    }
+  } else {
+    const tracked=session.sets[id]??=[];
+    // Copy numbers from the most recent entered row, never mark the new set saved.
+    const previous=tracked.slice(0,total).findLast(set=>set&&(set.amount!==''||set.weight!==''));
+    tracked[total]={amount:previous?.amount??'',weight:previous?.weight??'',done:false};
+  }
+  return updated[3];
+}
+
+// Expand in place: preserve slot indexes, replacements, saved sets, cursor and timers.
+function expandExpressWorkout(session,settings) {
+  if (!session||session.mode!=='express') return false;
+  upgradeActivePlan(session);
+  session.planExercises=session.planExercises.map(exercise=>[...exercise]);
+  const full=scheduledDay(settings,session.day,'full').exercises;
+  const needed=full.filter(exercise=>!session.planExercises.some(base=>base[0]===exercise[0])&&
+    !Object.hasOwn(session.variantOwners??{},exercise[0]));
+  if (session.planExercises.length+needed.length>100) throw new Error('This workout already has too many exercises to expand.');
+  for (const exercise of full) {
+    const index=session.planExercises.findIndex(base=>base[0]===exercise[0]);
+    if (index<0) continue;
+    const updated=[...session.planExercises[index]];
+    updated[3]=Math.max(updated[3],exercise[3]);
+    if (updated[0]==='treadmill') updated[4]=exercise[4];
+    session.planExercises[index]=updated;
+  }
+  session.planExercises.push(...needed.map(exercise=>[...exercise]));
+  delete session.mode;
+  return true;
+}
+
+function dynamicSetControls(exercise) {
+  const info=setCountInfo(state.active,exercise[0]);
+  if (!info) return '';
+  const {total,done,canAdd,canRemove}=info;
+  return '<div class="dynamic-set-controls"><div class="dynamic-set-summary"><strong>'+total+' planned sets</strong><small>'+done+' completed</small></div>'+
+    '<div class="dynamic-set-actions"><button type="button" class="primary add-set-btn" data-add-set="'+clean(exercise[0])+'"'+(canAdd?'':' disabled')+'>'+icon('plus')+'Add set</button>'+
+    '<button type="button" class="quiet remove-set-btn" data-remove-set="'+clean(exercise[0])+'"'+(canRemove?'':' disabled')+'><span aria-hidden="true">−</span> Remove last set</button></div>'+
+    '<p class="dynamic-set-note">Applies to this workout only. Completed sets are protected.</p></div>';
+}
+
+function refreshSetEditorInDialog(id) {
+  if (!dialog.open) return;
+  const editor=dialog.querySelector('[data-set-editor]');
+  const exercise=sessionDay(state.active).exercises.find(item=>item[0]===id);
+  if (!exercise||editor?.dataset.setEditor!==id) return;
+  const meta=dialog.querySelector('.exercise-meta .modal-meta');
+  if (meta) meta.innerHTML=clean(exercise[2])+' · '+exerciseDose(exercise);
+  editor.outerHTML=setEditor(exercise);
+}
+
+function changeWorkoutSets(button,id,change) {
+  if (!state.active) return;
+  const fromDialog=dialog.contains(button);
+  const editor=button.closest('[data-set-editor]');
+  const invalid=editor?.querySelector('[data-set]:invalid');
+  if (invalid) { invalid.reportValidity(); return; }
+  const scrollY=window.scrollY;
+  const dialogY=dialog.scrollTop;
+  try {
+    const total=resizeWorkoutSets(state.active,id,change);
+    persist();
+    render();
+    if (fromDialog) {
+      refreshSetEditorInDialog(id);
+      dialog.scrollTop=dialogY;
+    } else window.scrollTo(0,scrollY);
+    const root=fromDialog?dialog:screen;
+    const control=root.querySelector(change===1?'[data-add-set]':'[data-remove-set]');
+    const target=change===1?root.querySelector('[data-set="'+(total-1)+'"][data-field="amount"]'):control;
+    (target&&!target.disabled?target:root.querySelector('[data-add-set]:not(:disabled)'))?.focus({preventScroll:false});
+    toast(change===1?'Set '+total+' added.':'Last set removed.');
+  } catch(error) { toast(error.message); }
+}
+
 function setEditor(exercise) {
   const [id,,,total]=exercise;
   const space=availableSetSpace(state.active,id);
@@ -418,7 +524,12 @@ function setEditor(exercise) {
       return '<div class="set-row"><strong>Set '+n+'</strong><label>'+amount+'<input data-set="'+index+'" data-field="amount" type="number" min="0" max="999" inputmode="'+(amount==='Minutes'?'decimal':'numeric')+'"'+(amount==='Minutes'?' step="any"':'')+' placeholder="'+exercise[4]+'" value="'+clean(set?.amount)+'"></label>'+
         (canWeight?'<label>Weight (lb)<input data-set="'+index+'" data-field="weight" type="number" min="0" max="9999" step="any" inputmode="decimal" placeholder="—" value="'+clean(set?.weight)+'"></label>':'')+
         '<button class="set-check" data-log="'+index+'" aria-label="'+(set?.done?'Unsave set ':'Save set ')+n+'" aria-pressed="'+!!set?.done+'"'+(!set?.done&&!space?' disabled':'')+'>'+icon('check')+'<span>'+(set?.done?'Saved':'Save set')+'</span></button></div>';
-    }).join('')+'</div>'+comparisonRows(exercise,lastSets(id),tracked)+(canWeight?effortControls(id):'')+'</div>';
+    }).join('')+
+    '</div>'+
+    dynamicSetControls(exercise)+
+    comparisonRows(exercise,lastSets(id),tracked)+
+    (canWeight?effortControls(id):'')+
+    '</div>';
 }
 function openExercise(id,demoOnly=false,swapIndex=null,returnTo={}) {
   const activeIndex=state.active ? sessionDay(state.active).exercises.findIndex(exercise=>exercise[0]===id) : -1;
@@ -671,6 +782,10 @@ document.addEventListener('click', async event=>{
   const button=event.target.closest('button');
   if (!button) return;
   const d=button.dataset;
+  if (d.addSet!==undefined||d.removeSet!==undefined) {
+    changeWorkoutSets(button,d.addSet??d.removeSet,d.addSet!==undefined?1:-1);
+    return;
+  }
   if (d.todayDay!==undefined || d.expressDay!==undefined) {
     if (state.active) return;
     dayIndex=Number(d.todayDay??d.expressDay);
@@ -863,9 +978,10 @@ document.addEventListener('click', async event=>{
     }
     persist();
     if (dialog.open) {
-      button.setAttribute('aria-pressed',String(set.done));
-      button.setAttribute('aria-label',(set.done?'Unsave set ':'Save set ')+(index+1));
-      button.querySelector('span').textContent=set.done?'Saved':'Save set';
+      const scrollTop=dialog.scrollTop;
+      refreshSetEditorInDialog(id);
+      dialog.scrollTop=scrollTop;
+      dialog.querySelector('[data-log="'+index+'"]')?.focus({preventScroll:true});
       render();
     } else {
       render();
@@ -881,6 +997,17 @@ document.addEventListener('click', async event=>{
     case 'treadmill-settings': showTreadmillSettings(); break;
     case 'trainer-profile': showTrainerProfile(); break;
     case 'checkin': startWorkout('full'); break;
+    case 'expand-workout':
+      try {
+        if (expandExpressWorkout(state.active,state)) {
+          persist();
+          view='workout';
+          dayIndex=state.active.day;
+          render();
+          toast('Full workout ready. Your logged sets were kept.');
+        }
+      } catch(error) { toast(error.message); }
+      break;
     case 'resume': armTimerAudio(); view='workout'; render(true); break;
     case 'checkout': checkout(); break;
     case 'finish':
