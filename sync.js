@@ -9,7 +9,7 @@ let syncConflict=false;
 function syncSnapshot() {
   return {
     format:'crease-strength-backup',version:1,active:null,history:state.history,
-    favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},timerSound:state.timerSound,
+    favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},foodLog:state.foodLog??[],timerSound:state.timerSound,
     cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,
     trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness
   };
@@ -34,14 +34,14 @@ async function syncRequest(key,request) {
 }
 function applySyncSnapshot(remote,merge) {
   const raw = JSON.stringify(remote);
-  const base = merge ? state : {history:[],active:null};
+  const base = merge ? state : {history:[],active:null,...(remote.foodLog===undefined?{foodLog:state.foodLog}:{})};
   const verified = mergeBackup(base,raw).state;
   state={...state,...verified,active:state.active};
   localStorage.setItem(storageKey,JSON.stringify(state));
   if (!dialog.open&&view!=='workout') render();
 }
 function showSync() {
-  modal('Device sync','<p class="cue">Use the same private sync key on your iPhone and computer. This syncs saved workouts, sports dates, favorites, and settings.</p>'+
+  modal('Device sync','<p class="cue">Use the same private sync key on your iPhone and computer. This syncs saved workouts, meal logs, sports dates, favorites, and settings.</p>'+
     (syncConnection?'<div class="backup-actions"><button class="primary" data-action="sync-now">Sync now</button><button class="quiet" data-action="sync-disconnect">Disconnect this device</button></div>':
       '<form id="sync-form" class="schedule-form"><label>Private sync key<input name="key" type="password" required minlength="43" maxlength="43" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="primary" type="submit">Connect device</button></form>')+
     '<p id="sync-status" role="status" class="muted">'+clean(syncMessage)+'</p><button class="secondary" data-action="sync-merge" '+(syncConflict?'':'hidden')+'>Merge and sync</button>');

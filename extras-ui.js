@@ -137,7 +137,7 @@ function showBackup() {
 }
 function backupDownload() {
   const active=state.active?.treadmillTimer?{...state.active,treadmillTimer:{...state.active.treadmillTimer,elapsed:treadmillElapsed(state.active.treadmillTimer),since:null}}:state.active;
-  const data={format:'crease-strength-backup',version:1,history:state.history,active,favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},timerSound:state.timerSound,cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness};
+  const data={format:'crease-strength-backup',version:1,history:state.history,active,favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},foodLog:state.foodLog??[],timerSound:state.timerSound,cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness};
   downloadFile(JSON.stringify(data,null,2),'application/json','crease-strength-backup-'+dateKey(new Date())+'.json');
 }
 async function restoreFile(input) {

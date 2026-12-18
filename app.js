@@ -1,4 +1,6 @@
 const paths = {
+  utensils:'<path d="M4 3v6a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V3M8 3v18m12 0V3c-3 2-4 5-4 9h4"/>',
+  camera:'<path d="M8 5l2-2h4l2 2h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   bolt:'<path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/>',
   training:'<path d="M6 5v14M3 8v8m15-11v14m3-11v8M6 12h12"/>',
@@ -370,7 +372,7 @@ function history() {
 }
 function render(scroll=false) {
   screen.innerHTML=(storageWarning?'<p class="warning">Workout storage is unavailable in this browser. Your changes may only last for this visit.</p>':'')+
-    (view==='workout'?workout():view==='training'?training():view==='library'?library():history());
+    (view==='workout'?workout():view==='training'?training():view==='library'?library():view==='nutrition'?nutrition():history());
   document.querySelectorAll('.main-nav button').forEach(button=>{
     if (button.dataset.view===(view==='workout'?'training':view)) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
@@ -732,7 +734,22 @@ screen.addEventListener('change',event=>{
   screen.querySelector('#exercise-trends').outerHTML=trendsCard();
   screen.querySelector('#trend-exercise').focus({preventScroll:true});
 });
+screen.addEventListener('change',event=>{
+  if (event.target.id==='food-date'&&validDateKey(event.target.value)&&event.target.value<=dateKey(new Date())) {
+    foodDate=event.target.value;
+    render();
+    screen.querySelector('#food-date')?.focus();
+  }
+});
+dialog.addEventListener('input',event=>{
+  if (event.target.matches('[data-food-field]')) updateMealTotal(event.target.form);
+});
 dialog.addEventListener('submit',event=>{
+  if (event.target.id==='meal-form') {
+    event.preventDefault();
+    saveMeal(event.target);
+    return;
+  }
   if (event.target.id==='trainer-form') {
     event.preventDefault();
     submitTrainerProfile(event.target);
@@ -770,6 +787,8 @@ dialog.addEventListener('submit',event=>{
   persist(); render(); showMatches();
 });
 dialog.addEventListener('change',event=>{
+  if (event.target.name==='barcode-photo') readBarcodePhoto(event.target);
+  if (['meal-photo','meal-gallery'].includes(event.target.name)) previewMealPhoto(event.target);
   if (event.target.id==='backup-file') restoreFile(event.target);
   if (event.target.id==='training-exercise-picker') syncSchedulePicker(event.target);
 });
@@ -782,6 +801,7 @@ document.addEventListener('click', async event=>{
   const button=event.target.closest('button');
   if (!button) return;
   const d=button.dataset;
+  if (handleNutritionClick(button)) return;
   if (d.addSet!==undefined||d.removeSet!==undefined) {
     changeWorkoutSets(button,d.addSet??d.removeSet,d.addSet!==undefined?1:-1);
     return;
@@ -990,6 +1010,9 @@ document.addEventListener('click', async event=>{
     return;
   }
   switch(d.action) {
+    case 'add-meal': showMealEditor(); break;
+    case 'add-meal-manual': showMealEditor(null,'manual'); break;
+    case 'add-meal-barcode': showMealEditor(null,'barcode'); break;
     case 'install':
       if (installed) { await installed.prompt(); installed=null; break; }
       modal('Install Crease Strength','<p class="cue">On your iPhone, open this site in Safari and tap <b>Share</b>. Choose <b>Add to Home Screen</b>, enable <b>Open as Web App</b> if shown, and tap <b>Add</b>.</p><p class="cue">Open the home-screen icon before your first workout so your sessions stay together.</p>');

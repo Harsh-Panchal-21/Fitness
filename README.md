@@ -1,6 +1,6 @@
 # Crease Strength Trainer
 
-The website includes a cricket and pickleball calendar, a suggested workout on the Training page, full and 30-minute gym plans, one-handed workout controls, automatic rest, workout recaps, set comparisons, treadmill tracking, and optional device sync.
+The website includes a navy-and-white mobile and desktop layout, a nutrition scanner and meal log, a cricket and pickleball calendar, a suggested workout on the Training page, full and 30-minute gym plans, one-handed workout controls, automatic rest, workout recaps, set comparisons, treadmill tracking, and optional device sync.
 
 ## Open the app
 
@@ -24,19 +24,30 @@ The Training page puts the selected workout, weekly calendar, and day selector t
 - The rest timer and treadmill target play a chime while the app is active and sound is enabled. Use **Test sound** after opening the app on your device. Workout clocks use `h:mm:ss` after the first hour.
 - After you log a set, the comparison shows what you did for that set last time. At the end of the workout, the recap shows duration, sets, treadmill time and pace when available, and personal bests.
 
+## Nutrition and meal scanning
+
+- Open **Nutrition → Scan food** or **Log manually**. Quick foods and manual entry work immediately. Quick foods are starting estimates for common portions, so edit the servings and numbers for your recipe.
+- Choose **Meal photo** or **Nutrition label**, take a photo, add any portion notes, and tap **Analyze photo**. The result is a draft. Edit each food’s amount and calories, protein, carbs and fat per serving, then tap **Save meal**. Photos are sent only when you request analysis. The app saves the nutrition entries and keeps images out of meal history, sync snapshots, and backups.
+- The Daily log shows the selected date’s nutrition totals, alongside the seven-day record. Old meal entries without carbohydrate or fat values remain valid; an unknown macro is shown as a dash and a partial total as a plus sign. The display describes logged food only, not a calorie goal.
+- For packages, photograph the barcode or type its digits and tap **Look up barcode**. Lookup uses Open Food Facts. Check its serving size against the package.
+- To enable lookups, upload the full release to your own HTTPS host with Python CGI, keep `nutrition_server.py` beside `sync.cgi`, and connect **Device sync** with your private sync key. If you need a key, use the instructions below. Locally you can use `python3 sync.cgi serve` on localhost.
+- For photo analysis, set `OPENAI_API_KEY` in the server environment or run `python3 sync.cgi configure-food-scan` in the hosting shell and paste your API key at the hidden prompt. It is stored outside the web directory. The scanner uses the OpenAI API, which has separate usage billing, and defaults to `gpt-6.1-terra` (override via the server-only `CREASE_NUTRITION_MODEL` environment variable if necessary). An installation allows up to 30 photo analyses and 100 barcode lookups per UTC day. Barcode lookup works with device sync and no OpenAI key.
+- Photo estimates depend on the visible food and your notes. For rotli and shak, add the number and size of the rotli, the portion of shak, and oil or ghee if you know it. Use the printed label or measured portions when available.
+- The ZXing barcode decoder is bundled in `vendor/` with its Apache 2.0 license. Photos and label values are processed for logging, with no medical or nutrition targets assigned by the app.
+
 ## Upload to DreamHost and connect two devices
 
 1. Upload the contents of `crease-strength` to the domain's web directory and enable HTTPS. Keep the relative paths together. The website files also run on a static host.
 2. To enable sync, open your DreamHost shell in the directory that contains `sync.cgi`. Run `chmod 755 sync.cgi`, then run `python3 sync.cgi create-key`. The command prints a private key. If your server uses another Python path, update the first line of `sync.cgi` to match it.
 3. Open the new HTTPS site on both devices. Use **Device sync** in the desktop sidebar or on the Progress screen and enter the same key on each device. You can also select **Sync now**. If both devices have local changes, **Merge and sync** combines their saved workout histories and keeps settings from the device initiating the merge where both have settings.
 
-The sync database is created under `~/.crease-strength/`, outside the web directory. Sync covers saved workouts, preferences, favorites, and scheduled training and sport events. A workout in progress stays on the device where it started. The static website and local logging work without a connected device.
+The sync database is created under `~/.crease-strength/`, outside the web directory. Sync covers saved workouts, meal logs, preferences, favorites, and scheduled training and sport events. Update all devices to this release so older versions do not discard the newly added macro fields. A workout in progress stays on the device where it started. The static website and local logging work without a connected device.
 
 [DreamHost Python CGI setup](https://help.dreamhost.com/hc/en-us/articles/216128557-Guidelines-for-setting-up-a-Python-file-at-DreamHost)
 
 ## Move existing data
 
-Download a JSON backup from **Progress → Backup and restore** on your old site. Import it on the updated site before pairing your second device. Existing Crease Strength backups work with this release.
+Download a JSON backup from **Progress → Backup and restore** on your old site. Import it on the updated site before pairing your second device. Existing Crease Strength backups work with this release. For the same website origin, keep your browser storage and existing private sync key; do not clear site data. Back up from Progress first and upload the new files over the old app. Do not delete the server’s private sync database.
 
 On iPhone, open the hosted HTTPS site in Safari and choose **Share → Add to Home Screen**. Equipment videos use YouTube.
 
