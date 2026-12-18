@@ -60,7 +60,7 @@ For local UI testing only: serve the folder with `python -m http.server 8080` or
 4. For packaged foods, use **Scan package**, enter the barcode digits or photograph it, then tap **Look up barcode**. If the product is missing or incomplete, scan its label or enter values manually. Barcode lookups use Open Food Facts and do not require an OpenAI API key.
 5. Use daily logs and the 7-day history to review recorded meals. Meal photos are re-encoded and stripped of EXIF metadata before transmission. The photo and notes are sent to Vercel and OpenAI only if you analyze the photo. The app stores the editable numeric estimates, not the photos.
 
-Estimates are not measurements: a photo cannot reliably determine exact quantities, cooking oil or hidden ingredients. Label values and measured portions can be more accurate. Unknown macros remain unknown rather than being counted as zero. The app does not set calorie targets or give diet advice.
+Estimates are not measurements: a photo cannot reliably determine exact quantities, cooking oil or hidden ingredients. Label values and measured portions can be more accurate. Unknown macros remain unknown rather than being counted as zero. The Nutrition daily log includes an editable daily calorie reference (initially 2,200 kcal), calories logged, remaining calories, and a progress bar for the selected date. Select **Edit target** to change it or turn it off. The reference is a flexible estimate, not a restriction; needs may vary with activity. Targets are saved locally and included in backups. The app does not give diet advice.
 
 ## 5. Privacy, costs and troubleshooting
 

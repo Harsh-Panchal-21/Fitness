@@ -132,12 +132,12 @@ function effortControls(id) {
     '<button data-effort="'+key+'" aria-pressed="'+(state.active.effort?.[id]===key)+'">'+label+'</button>').join('')+'</div></div>';
 }
 function showBackup() {
-  modal('Backup and restore','<p class="cue">Download a backup of your workout history, meal log, favorites, match calendar, training schedule, treadmill settings, and active workout. Import it here on your new phone to merge those records. Scanner credentials are not included.</p>'+
+  modal('Backup and restore','<p class="cue">Download a backup of your workout history, meal log, daily calorie target, favorites, match calendar, training schedule, treadmill settings, and active workout. Import it here on your new phone to merge those records. Scanner credentials are not included.</p>'+
     '<div class="backup-actions"><button class="primary" data-action="backup-download">'+icon('download')+'Download backup</button><label>Import a backup<input id="backup-file" type="file" accept=".json,application/json" aria-label="Choose Crease Strength backup file"></label></div><p id="backup-status" class="muted" role="status"></p>');
 }
 function backupDownload() {
   const active=state.active?.treadmillTimer?{...state.active,treadmillTimer:{...state.active.treadmillTimer,elapsed:treadmillElapsed(state.active.treadmillTimer),since:null}}:state.active;
-  const data={format:'crease-strength-backup',version:1,history:state.history,active,favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},foodLog:state.foodLog??[],timerSound:state.timerSound,cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness};
+  const data={format:'crease-strength-backup',version:1,history:state.history,active,favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},foodLog:state.foodLog??[],nutritionTarget:state.nutritionTarget,timerSound:state.timerSound,cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness};
   downloadFile(JSON.stringify(data,null,2),'application/json','crease-strength-backup-'+dateKey(new Date())+'.json');
 }
 async function restoreFile(input) {

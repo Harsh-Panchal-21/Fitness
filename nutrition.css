@@ -114,3 +114,50 @@
 
 .nutrition-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
 .nutrition-heading .quiet { flex-shrink:0; }
+
+/* Daily calorie summary: readable labels and a flexible personal reference. */
+.food-calorie-card {
+  display: grid; gap: 16px; margin: 0 0 10px; padding: clamp(14px, 2vw, 22px);
+  border-radius: 14px; background: #17365F; color: #FFFFFF; min-width: 0;
+}
+.food-calorie-card h3, .food-calorie-card p, .food-calorie-card strong,
+.food-calorie-card span, .food-calorie-card small { color: #FFFFFF; }
+.food-calorie-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.food-calorie-head h3 { font-size: 1rem; font-weight: 750; margin: 0; }
+.food-calorie-head .quiet {
+  background: #FFFFFF15; color: #FFFFFF; border: 1px solid #FFFFFF65;
+  border-radius: 10px; font-size: .78rem; padding: 7px 9px; min-height: 39px;
+}
+.food-calorie-head .quiet:hover { background: #FFFFFF30; color: #FFFFFF; border-color: #FFFFFF; }
+.food-calorie-head .quiet:focus-visible { outline-color: white; }
+.food-calorie-head .quiet svg { width: 16px; height: 16px; }
+.food-calorie-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.food-calorie-stats.no-target { grid-template-columns: minmax(0,1fr); }
+.food-calorie-stats > div { min-width: 0; display: grid; align-content: start; gap: 4px; }
+.food-calorie-stats > div + div { border-left: 1px solid #FFFFFF30; padding-left: 10px; }
+.food-calorie-stats span, .food-calorie-stats small { font-size: .72rem; font-weight: 600; overflow-wrap: anywhere; }
+.food-calorie-stats strong {
+  font-size: clamp(1.2rem,2.35vw,2rem); line-height: 1.12; letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.food-calorie-progress {
+  display: block; width: 100%; height: 9px; border: none; border-radius: 99px;
+  overflow: hidden; appearance: none; -webkit-appearance: none; color: #FFFFFF; background: #FFFFFF36;
+}
+.food-calorie-progress::-webkit-progress-bar { background: #FFFFFF36; border-radius: 99px; }
+.food-calorie-progress::-webkit-progress-value { background: #FFFFFF; border-radius: 99px; }
+.food-calorie-progress::-moz-progress-bar { background: #FFFFFF; border-radius: 99px; }
+.food-calorie-card .food-calorie-note { margin: -7px 0 0; font-size: .75rem; line-height: 1.5; }
+.food-macro-totals { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media(max-width:760px) {
+  .food-calorie-card { padding: 15px 12px; gap: 13px; }
+  .food-calorie-stats { gap: 5px; }
+  .food-calorie-stats > div + div { padding-left: 7px; }
+  .food-calorie-stats strong { font-size: clamp(1.12rem,5.1vw,1.65rem); }
+  .food-calorie-stats span, .food-calorie-stats small { font-size: .69rem; }
+}
+/* Keep the selected mobile tab navy even when iOS retains its hover state. */
+@media(max-width:760px) {
+  .top .main-nav button[aria-current="page"],
+  .top .main-nav button[aria-current="page"]:hover { background: #17365F; color: #FFFFFF; border-color: #17365F; }
+}

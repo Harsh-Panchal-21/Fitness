@@ -745,6 +745,11 @@ dialog.addEventListener('input',event=>{
   if (event.target.matches('[data-food-field]')) updateMealTotal(event.target.form);
 });
 dialog.addEventListener('submit',event=>{
+  if (event.target.id==='nutrition-target-form') {
+    event.preventDefault();
+    submitNutritionTarget(event.target);
+    return;
+  }
   if (event.target.id==='meal-form') {
     event.preventDefault();
     saveMeal(event.target);

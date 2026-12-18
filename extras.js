@@ -244,6 +244,8 @@ function mergeBackup(current,raw) {
   const trainingAdditions=mergeTrainingAdditions(current,backup.trainingAdditions);
   const trainingOverrides=mergeTrainingOverrides(current,backup.trainingOverrides);
   const foodLog=mergeFoodLog(current.foodLog,backup.foodLog);
+  const importedNutritionTarget=parseNutritionTarget(backup.nutritionTarget);
+  const nutritionTarget=current.nutritionTarget===undefined?importedNutritionTarget:current.nutritionTarget;
   const timerSound=current.timerSound??(typeof backup.timerSound==='boolean'?backup.timerSound:undefined);
   const canRestoreActive=active&&!current.active&&!history.has(key(active));
   const importedSettings=parseCardioSettings(backup.cardioSettings);
@@ -251,7 +253,7 @@ function mergeBackup(current,raw) {
   const importedProfile=parseTrainerProfile(backup.trainerProfile);
   const importedReadiness=parseTrainerReadiness(backup.trainerReadiness);
   const trainerReadiness=current.trainerReadiness?.date>=(importedReadiness?.date??'')?current.trainerReadiness:importedReadiness;
-  const merged={...current,trainerProfile:current.trainerProfile??importedProfile,trainerReadiness,automaticRestSeconds,cardioSettings:current.cardioSettings??importedSettings,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],trainingAdditions,trainingOverrides,timerSound,foodLog};
+  const merged={...current,trainerProfile:current.trainerProfile??importedProfile,trainerReadiness,automaticRestSeconds,cardioSettings:current.cardioSettings??importedSettings,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],trainingAdditions,trainingOverrides,timerSound,foodLog,nutritionTarget};
   const known=allExerciseDefinitions(merged);
   const favorites=new Set(current.favorites??[]);
   for (const id of backup.favorites) {

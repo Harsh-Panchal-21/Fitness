@@ -92,6 +92,70 @@ function nutritionWeek(date) {
     '</div><p class="muted food-report-note">Logged amounts only. An empty day means no meals were recorded.</p></section>';
 }
 
+// A personal, editable reference, not a hard daily food limit. null hides it.
+const defaultNutritionTarget = 2200;
+function parseNutritionTarget(value) {
+  if (value===undefined||value===null) return value;
+  if (!Number.isSafeInteger(value)||value<1800||value>6000) {
+    throw new Error('Enter a daily target between 1,800 and 6,000 kcal.');
+  }
+  return value;
+}
+function currentNutritionTarget() {
+  try {
+    const target=parseNutritionTarget(state.nutritionTarget);
+    return target===undefined?defaultNutritionTarget:target;
+  } catch { return defaultNutritionTarget; }
+}
+function dailyCalorieStats(calories,target=currentNutritionTarget()) {
+  const logged=Math.max(0,Math.round(calories));
+  return {
+    logged,target,
+    remaining:target===null?null:Math.max(0,target-logged),
+    above:target===null?null:Math.max(0,logged-target),
+    progress:target===null?null:Math.min(logged,target)
+  };
+}
+function calorieTargetCard(totals) {
+  const {logged,target,remaining,above,progress}=dailyCalorieStats(totals.calories);
+  const number=value=>value.toLocaleString();
+  return '<section class="food-calorie-card" aria-label="Daily calories"><header class="food-calorie-head"><h3>Daily calories</h3>'+
+    '<button type="button" class="quiet" data-food-target="edit">'+icon('target')+(target===null?'Set target':'Edit target')+'</button></header>'+
+    '<div class="food-calorie-stats'+(target===null?' no-target':'')+'"><div class="food-calorie-logged"><span>Calories logged</span><strong>'+number(logged)+'</strong><small>kcal</small></div>'+
+    (target===null?'':'<div><span>Daily target</span><strong>'+number(target)+'</strong><small>kcal</small></div><div><span>Remaining</span><strong>'+number(remaining)+'</strong><small>kcal</small></div>')+'</div>'+
+    (target===null?'<p class="food-calorie-note">Set a target to see calories remaining.</p>':
+      '<progress class="food-calorie-progress" value="'+progress+'" max="'+target+'" aria-label="Calories logged compared with daily target"></progress>'+
+      '<p class="food-calorie-note">'+(above>0?number(above)+' kcal above your reference. ':Math.round(100*logged/target)+'% of target logged. ')+
+      'Flexible estimate, not a limit.</p>')+'</section>';
+}
+function showNutritionTarget() {
+  const target=currentNutritionTarget();
+  modal('Daily calorie target','<form id="nutrition-target-form" class="food-form">'+
+    '<p class="cue">Choose a flexible daily calorie reference. It applies to all dates in your log. Your needs may be higher on active days.</p>'+
+    '<label>Daily target (kcal)<input type="number" name="target" value="'+(target??defaultNutritionTarget)+'" min="1800" max="6000" step="1" inputmode="numeric" required></label>'+
+    '<p class="muted">Targets are estimates, not limits. Eat enough for hunger, activity and recovery.</p>'+
+    '<p class="muted" data-target-status role="status"></p><button class="primary" type="submit">Save target</button>'+
+    (target===null?'':'<button type="button" class="quiet" data-food-target="disable">Turn off daily target</button>')+'</form>');
+}
+function setNutritionTarget(value) {
+  state.nutritionTarget=parseNutritionTarget(value);
+  persist();
+}
+function submitNutritionTarget(form) {
+  try {
+    const raw=String(new FormData(form).get('target')??'').trim();
+    if (!/^\d+$/.test(raw)) throw new Error('Enter a whole number of calories.');
+    setNutritionTarget(Number(raw));
+  } catch(error) {
+    form.querySelector('[data-target-status]').textContent=error.message;
+    return;
+  }
+  dialog.close();
+  render();
+  screen.querySelector('[data-food-target="edit"]')?.focus({preventScroll:true});
+  toast('Daily calorie target saved.');
+}
+
 function nutrition() {
   const date=foodDate??dateKey(new Date());
   const meals=(state.foodLog??[]).filter(meal=>meal.date===date&&!meal.deleted);
@@ -105,7 +169,7 @@ function nutrition() {
     '<div class="food-date-controls"><button class="quiet" data-food-day="-1" aria-label="Previous date">‹</button>'+
     '<label><span class="food-date-label">Log date</span><input id="food-date" type="date" aria-label="Log date" value="'+date+'" max="'+dateKey(new Date())+'"></label>'+
     '<button class="quiet" data-food-day="1" aria-label="Next date"'+(date>=dateKey(new Date())?' disabled':'')+'>›</button></div></div>'+
-    '<div class="food-totals"><div class="food-energy"><span>Calories logged</span><strong>'+Math.round(totals.calories).toLocaleString()+'</strong><small>kcal</small></div>'+
+    calorieTargetCard(totals)+'<div class="food-totals food-macro-totals">'+
     '<div><span>Protein</span><strong>'+formatMacro(totals,'protein')+'</strong></div>'+
     '<div><span>Carbs</span><strong>'+formatMacro(totals,'carbs')+'</strong></div>'+
     '<div><span>Fat</span><strong>'+formatMacro(totals,'fat')+'</strong></div></div>'+
@@ -349,7 +413,13 @@ async function readBarcodePhoto(input) {
 
 function handleNutritionClick(button) {
   const data=button.dataset;
-  if (data.foodDay) {
+  if (data.foodTarget==='edit') showNutritionTarget();
+  else if (data.foodTarget==='disable') {
+    setNutritionTarget(null);
+    dialog.close(); render();
+    screen.querySelector('[data-food-target="edit"]')?.focus({preventScroll:true});
+    toast('Daily calorie target turned off.');
+  } else if (data.foodDay) {
     const date=localDate(foodDate??dateKey(new Date()));
     date.setDate(date.getDate()+Number(data.foodDay));
     if (dateKey(date)<=dateKey(new Date())) foodDate=dateKey(date);

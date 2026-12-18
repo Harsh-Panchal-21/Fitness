@@ -1,6 +1,6 @@
 importScripts('./catalog.js','./videos.js');
 
-const cacheName = 'crease-v22-github-vercel';
+const cacheName = 'crease-v23-daily-calories';
 const files = [
   './','./index.html','./style.css','./theme.css','./training.css','./nutrition.css','./premium-design.css','./nutrition.js','./vendor/zxing.min.js','./program.js','./catalog.js','./demos.js','./equipment.js','./videos.js','./extras.js','./schedule.js','./extras-ui.js','./treadmill.js','./premium.js','./scanner.js','./trainer.js','./app.js','./manifest.webmanifest',
   './media/icon-180.png','./media/icon-192.png','./media/icon-512.png','./media/hero.webp',
