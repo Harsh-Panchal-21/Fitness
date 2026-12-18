@@ -79,8 +79,10 @@ const planetFitnessDays = [
   ]},
   {...strengthFitnessDays[2],exercises:[
     ...strengthFitnessDays[2].exercises,[...treadmillWalk.slice(0,4),'10',...treadmillWalk.slice(5),'Easy finish']
-  ]}
+  ]},
+  {name:'Custom workout',short:'Custom',focus:'Your plan',icon:'plus',tip:'Build your own routine',guidance:'Add exercises from the library or create your own. Your saved plan is reusable; changes to an active workout stay in that session.',exercises:[]}
 ];
+const customDayIndex=planetFitnessDays.length-1;
 
 function programDays(version) {
   if (version===programVersion) return planetFitnessDays;

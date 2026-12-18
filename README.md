@@ -2,6 +2,15 @@
 
 This release keeps the existing Crease Strength navy-and-white mobile and desktop interface, including workout plans, exercise demonstrations, extra sets, training preferences, sports calendar, treadmill, progress, food scanner and meal history. No DreamHost, Python CGI or database is required.
 
+
+## Custom workouts and activity calendar
+
+- Select **Training → Custom** to build a reusable workout from any library exercise or create your own with custom sets and repetitions. The original three workouts are unchanged. Use **Edit day** to edit or remove exercises, and **Add exercise** while a workout is active to add an exercise to that session only.
+- Select **Calendar** to see the full month and the selected day's activity list. Solid markers indicate logged activity; outlined markers indicate scheduled activities. Gym workouts appear automatically when finished. Use **Schedule gym** to select a workout plan, date, optional time and location. Start the scheduled workout on that date to link it to the completed session automatically.
+- Use **Add sport** to schedule cricket, pickleball, or another activity. Enter minutes played once the activity is completed. Edit or remove entries from the day agenda or upcoming schedule.
+- The custom plan, gym schedule, sports entries and completed workouts are stored on your device and included in the existing JSON backup. No new server or database is needed.
+
+
 ## 1. Before updating — protect your saved history
 
 On each device, open your existing app, go to **Progress → Backup and restore → Download backup**, and keep the JSON file. If you keep the same GitHub Pages website origin and browser profile, existing local workouts and meals will remain available. If you change the domain or browser, import the backup on the new site. Do not clear browser website data.

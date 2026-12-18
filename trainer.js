@@ -31,7 +31,7 @@ function trainerRecommendation(today=new Date()) {
   const todayKey=dateKey(today);
   const nearby=new Date(today);
   nearby.setDate(today.getDate()+2);
-  const event=(state.matches??[]).filter(match=>match.date>=todayKey).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const event=(state.matches??[]).filter(match=>!match.minutes&&match.date>=todayKey).sort((a,b)=>a.date.localeCompare(b.date))[0];
   const nearEvent=Boolean(event&&event.date<=dateKey(nearby));
   const readiness=state.trainerReadiness?.date===todayKey?state.trainerReadiness.level:null;
   const monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-(today.getDay()+6)%7);

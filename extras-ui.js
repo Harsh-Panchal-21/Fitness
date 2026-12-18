@@ -46,23 +46,14 @@ function trendsCard() {
 }
 function matchCard() {
   const plan=matchSchedule(state.matches);
-  return '<section class="panel feature-panel"><div class="section-title"><h2>Sports calendar</h2><button class="quiet" data-action="matches">Manage schedule</button></div>'+
+  return '<section class="panel feature-panel"><div class="section-title"><h2>Sports schedule</h2><button class="quiet" data-action="matches">Open calendar</button></div>'+
     (plan?'<p><strong>'+sportName(plan.next)+' · '+clean(plan.next.title)+'</strong> · '+dateFormat.format(localDate(plan.next.date))+'</p><p class="muted">'+
       (plan.alreadyClose?'Your next match is close. Schedule the heavy leg session after it.':'Aim to finish heavy leg training by '+dateFormat.format(plan.legsBy)+'.')+'</p>':
-      '<p class="muted">Add cricket and pickleball dates to plan your gym workouts.</p>')+'</section>';
+      '<p class="muted">Add cricket, pickleball, and other sports dates to plan your gym workouts.</p>')+'</section>';
 }
 function showMatches(editing=null) {
-  const event=state.matches?.[editing];
-  const matches=(state.matches??[]).map((match,index)=>({match,index})).sort((a,b)=>a.match.date.localeCompare(b.match.date));
-  modal(event?'Edit sports event':'Sports calendar','<form id="match-form" class="match-form"'+(event?' data-match-index="'+editing+'"':'')+'>'+
-    '<label>Sport<select name="sport"><option value="cricket">Cricket</option><option value="pickleball"'+(event?.sport==='pickleball'?' selected':'')+'>Pickleball</option></select></label>'+
-    '<label>Date<input name="date" type="date" required value="'+(event?.date??dateKey(new Date()))+'"></label>'+
-    '<label>Event name<input name="title" maxlength="80" value="'+clean(event?.title)+'" placeholder="Optional"></label>'+
-    '<label>Minutes played<input name="minutes" type="number" min="0" max="1440" inputmode="numeric" value="'+(event?.minutes??'')+'" placeholder="Optional"></label>'+
-    '<button class="primary" type="submit">'+(event?'Save event':'Add event')+'</button></form>'+
-    '<div class="match-items">'+(matches.length?matches.map(({match,index})=>'<div><span><strong>'+sportName(match)+' · '+clean(match.title)+'</strong><small>'+dateFormat.format(localDate(match.date))+
-      (match.minutes?' · '+activityDuration(match.minutes*60000):' · Scheduled')+'</small></span><div class="sport-actions"><button class="quiet" data-edit-match="'+index+'">Edit / log time</button>'+
-      '<button class="quiet" data-remove-match="'+index+'" aria-label="Remove '+clean(match.title)+'">Remove</button></div></div>').join(''):'<p class="muted">No events added yet.</p>')+'</div>');
+  openCalendar();
+  if (editing!==null) showActivityEditor('sport',editing);
 }
 function substitutionButton(session,index) {
   if (index<0) return '';
@@ -108,7 +99,7 @@ function editTrainingDay(day) {
       const replacement=overrides[id];
       return '<div class="schedule-item">'+thumb(replacement||exercise)+'<span><strong>'+clean(replacement?.[1]??exercise[1])+'</strong>'+
         '<small>'+(replacement===null?'Removed from day':replacement?'Replaces '+clean(exercise[1]):clean(exercise[2]))+'</small></span>'+
-        '<div class="swap-card-actions">'+(replacement!==null?'<button class="quiet" data-plan-slot="'+id+'" data-plan-day="'+day+'">Replace</button>'+
+        '<div class="swap-card-actions">'+(replacement!==null?(day===customDayIndex?'<button class="quiet" data-schedule-edit="'+id+'" data-schedule-day="'+day+'">Edit sets / reps</button>':'')+'<button class="quiet" data-plan-slot="'+id+'" data-plan-day="'+day+'">Replace</button>'+
           '<button class="quiet" data-plan-remove="'+id+'" data-plan-day="'+day+'">Remove</button>':'')+
         (replacement!==undefined&&replacement!==false?'<button class="quiet" data-plan-restore="'+id+'" data-plan-day="'+day+'">Restore original</button>':'')+'</div></div>';
     }).join('')+'</div>');
@@ -132,12 +123,12 @@ function effortControls(id) {
     '<button data-effort="'+key+'" aria-pressed="'+(state.active.effort?.[id]===key)+'">'+label+'</button>').join('')+'</div></div>';
 }
 function showBackup() {
-  modal('Backup and restore','<p class="cue">Download a backup of your workout history, meal log, daily calorie target, favorites, match calendar, training schedule, treadmill settings, and active workout. Import it here on your new phone to merge those records. Scanner credentials are not included.</p>'+
+  modal('Backup and restore','<p class="cue">Download a backup of your workout history, meal log, daily calorie target, favorites, activity calendar, training schedule, treadmill settings, and active workout. Import it here on your new phone to merge those records. Scanner credentials are not included.</p>'+
     '<div class="backup-actions"><button class="primary" data-action="backup-download">'+icon('download')+'Download backup</button><label>Import a backup<input id="backup-file" type="file" accept=".json,application/json" aria-label="Choose Crease Strength backup file"></label></div><p id="backup-status" class="muted" role="status"></p>');
 }
 function backupDownload() {
   const active=state.active?.treadmillTimer?{...state.active,treadmillTimer:{...state.active.treadmillTimer,elapsed:treadmillElapsed(state.active.treadmillTimer),since:null}}:state.active;
-  const data={format:'crease-strength-backup',version:1,history:state.history,active,favorites:state.favorites??[],matches:state.matches??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},foodLog:state.foodLog??[],nutritionTarget:state.nutritionTarget,timerSound:state.timerSound,cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness};
+  const data={format:'crease-strength-backup',version:1,history:state.history,active,favorites:state.favorites??[],matches:state.matches??[],gymSchedule:state.gymSchedule??[],trainingAdditions:state.trainingAdditions??{},trainingOverrides:state.trainingOverrides??{},foodLog:state.foodLog??[],nutritionTarget:state.nutritionTarget,timerSound:state.timerSound,cardioSettings:state.cardioSettings,automaticRestSeconds:state.automaticRestSeconds,trainerProfile:state.trainerProfile,trainerReadiness:state.trainerReadiness};
   downloadFile(JSON.stringify(data,null,2),'application/json','crease-strength-backup-'+dateKey(new Date())+'.json');
 }
 async function restoreFile(input) {
@@ -175,10 +166,10 @@ function openTrainingSchedule(day,editing=null,pick=null,workoutStart=null) {
   const choices=edited?[edited]:[...allExerciseDefinitions(state).values()].filter(exercise=>!used.has(exercise[0])).sort((a,b)=>a[1].localeCompare(b[1]));
   const initial=pick==='custom'?null:choices.find(exercise=>exercise[0]===pick)??choices[0]??null;
   const custom=pick==='custom'||Boolean(edited?.[0].startsWith('custom-'))||!initial;
-  const suggestions=daySuggestions[day].filter(id=>!used.has(id)).slice(0,6).map(id=>exerciseDefinitions.get(id));
-  const title=workout?'Add to this workout':(edited?'Edit exercise':'Add exercise')+' · Day '+(day+1);
+  const suggestions=(daySuggestions[day]??[]).filter(id=>!used.has(id)).slice(0,6).map(id=>exerciseDefinitions.get(id));
+  const title=workout?'Add to this workout':(edited?'Edit exercise':'Add exercise')+' · '+(day===customDayIndex?'Custom workout':'Day '+(day+1));
   modal(title,'<p class="cue">'+(workout?'Choose an exercise to add to today’s workout and start logging sets.':planetFitnessDays[day].name+' · Changes apply the next time you start this day.')+'</p>'+
-    (!edited?'<div class="swap-card-actions"><button class="quiet" data-schedule-pick="custom" data-schedule-day="'+day+'"'+context+'>Create custom exercise</button>'+
+    (!edited?'<div class="swap-card-actions">'+(day===customDayIndex&&!workout&&!state.active&&scheduledDay(state,day).exercises.length?'<button class="primary" data-today-day="'+day+'">Start custom workout</button>':'')+'<button class="quiet" data-schedule-pick="custom" data-schedule-day="'+day+'"'+context+'>Create custom exercise</button>'+
       (workout?'':'<button class="quiet" data-edit-plan="'+day+'">Edit training day</button>')+'</div>'+
       (suggestions.length?'<h3 class="schedule-list-title">Suggested for this day</h3><div class="schedule-suggestions">'+suggestions.map(exercise=>
         '<article class="panel suggestion-card">'+thumb(exercise)+'<strong>'+clean(exercise[1])+'</strong><small>'+clean(exercise[2])+'</small>'+
@@ -194,7 +185,7 @@ function openTrainingSchedule(day,editing=null,pick=null,workoutStart=null) {
     '<label>Form notes (optional)<textarea name="guidance" maxlength="240" rows="2">'+clean(edited?.[6])+'</textarea></label></div>'+
     '<div class="schedule-dose"><label>Sets<input name="sets" type="number" min="1" max="20" required value="'+(initial?.[3]??2)+'" inputmode="numeric"'+(workout&&initial?.[0]==='treadmill'?' readonly':'')+'></label>'+
     '<label><span data-target-label>'+scheduleTargetName(initial)+'</span><input name="target" maxlength="7" required value="'+(initial?.[4]??'10')+'"></label></div>'+
-    '<p role="status" class="muted" id="training-schedule-status"></p><button class="primary" type="submit">'+(workout?'Add to this workout':edited?'Save changes':'Add to Day '+(day+1))+'</button></form>'+
+    '<p role="status" class="muted" id="training-schedule-status"></p><button class="primary" type="submit">'+(workout?'Add to this workout':edited?'Save changes':day===customDayIndex?'Add to custom plan':'Add to Day '+(day+1))+'</button></form>'+
     (visibleAdditions.length&&!workout?'<h3 class="schedule-list-title">Added exercises</h3><div class="schedule-list">'+visibleAdditions.map(exercise=>'<div class="schedule-item"><span><strong>'+clean(exercise[1])+'</strong><small>'+exercise[3]+' × '+targetLabel(exercise)+'</small></span>'+
       '<div><button class="quiet" data-schedule-edit="'+exercise[0]+'" data-schedule-day="'+day+'">Edit</button> <button class="quiet" data-schedule-remove="'+exercise[0]+'" data-schedule-day="'+day+'">Remove</button></div></div>').join('')+'</div>':''));
 }

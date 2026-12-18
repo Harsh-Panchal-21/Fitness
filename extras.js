@@ -55,7 +55,7 @@ function replacementIds(exercise,day) {
   const id=exercise[0];
   const related=movementGroups.find(group=>group.includes(id))??[];
   const similar=[...new Set([...(legacySwapOptions[id]??[]),...related])].filter(item=>item!==id);
-  return {similar,other:daySuggestions[day].filter(item=>item!==id&&!similar.includes(item))};
+  return {similar,other:(daySuggestions[day]??[]).filter(item=>item!==id&&!similar.includes(item))};
 }
 function replacementChoices(exercise,day,isAvailable) {
   const {similar,other}=replacementIds(exercise,day);
@@ -157,13 +157,15 @@ function backupMatch(match) {
   if (!match||!validDateKey(match.date)||typeof match.title!=='string'||!match.title.trim()||match.title.length>80) throw new Error('The backup contains an invalid match.');
   const minutes=Number(match.minutes??0);
   if (!Number.isInteger(minutes)||minutes<0||minutes>1440) throw new Error('The backup contains invalid sports time.');
-  return {date:match.date,title:match.title.trim(),sport:match.sport==='pickleball'?'pickleball':'cricket',...(minutes?{minutes}:{})};
+  return {date:match.date,title:match.title.trim(),sport:Object.hasOwn(sportTypes,match.sport)?match.sport:'cricket',...(minutes?{minutes}:{}),...activityDetails(match)};
 }
 function backupSession(value,finished) {
   if (!value||!Number.isInteger(value.day)||!planetFitnessDays[value.day]||!Number.isFinite(value.start)||value.start<0||value.start>8640000000000000||
     (value.version!==undefined&&value.version!==2&&value.version!==3&&value.version!==programVersion)||
     (finished&&(!Number.isFinite(value.end)||value.end<value.start||value.end>8640000000000000))) throw new Error('The backup contains an invalid workout.');
+  if (value.day===customDayIndex&&(value.version!==programVersion||!value.planExercises?.length)) throw new Error('The backup contains an invalid custom workout.');
   const session={day:value.day,version:value.version,start:value.start,sets:{}};
+  if (value.scheduledGymId!==undefined) { if (!validGymId(value.scheduledGymId)) throw new Error('Invalid scheduled workout.'); session.scheduledGymId=value.scheduledGymId; }
   if (value.mode==='express') session.mode='express';
   if (value.treadmillTargetMinutes!==undefined) {
     if (!validTreadmillTarget(value.treadmillTargetMinutes)) throw new Error('The backup contains an invalid treadmill target.');
@@ -236,10 +238,10 @@ function mergeBackup(current,raw) {
     if (!history.has(key(session))&&(!current.active||key(current.active)!==key(session))) history.set(key(session),session);
   }
   const active=backup.active?backupSession(backup.active,false):null;
-  const matches=new Map((current.matches??[]).map(match=>[match.date+' '+sportName(match)+' '+match.title,match]));
+  const matches=new Map((current.matches??[]).map(match=>[sportEventKey(match),match]));
   for (const saved of backup.matches) {
     const match=backupMatch(saved);
-    matches.set(match.date+' '+sportName(match)+' '+match.title,match);
+    matches.set(sportEventKey(match),match);
   }
   const trainingAdditions=mergeTrainingAdditions(current,backup.trainingAdditions);
   const trainingOverrides=mergeTrainingOverrides(current,backup.trainingOverrides);
@@ -253,7 +255,7 @@ function mergeBackup(current,raw) {
   const importedProfile=parseTrainerProfile(backup.trainerProfile);
   const importedReadiness=parseTrainerReadiness(backup.trainerReadiness);
   const trainerReadiness=current.trainerReadiness?.date>=(importedReadiness?.date??'')?current.trainerReadiness:importedReadiness;
-  const merged={...current,trainerProfile:current.trainerProfile??importedProfile,trainerReadiness,automaticRestSeconds,cardioSettings:current.cardioSettings??importedSettings,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],trainingAdditions,trainingOverrides,timerSound,foodLog,nutritionTarget};
+  const merged={...current,trainerProfile:current.trainerProfile??importedProfile,trainerReadiness,automaticRestSeconds,cardioSettings:current.cardioSettings??importedSettings,history:[...history.values()].sort((a,b)=>b.start-a.start),active:canRestoreActive?active:current.active,matches:[...matches.values()],gymSchedule:mergeGymSchedule(current.gymSchedule,backup.gymSchedule),trainingAdditions,trainingOverrides,timerSound,foodLog,nutritionTarget};
   const known=allExerciseDefinitions(merged);
   const favorites=new Set(current.favorites??[]);
   for (const id of backup.favorites) {

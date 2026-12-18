@@ -228,29 +228,33 @@ function activityCalendar(home=false) {
   const from=dateKey(dates[0]), until=dateKey(dates[7]);
   const weekMatches=matches.filter(match=>match.date>=from&&match.date<until);
   const weekSessions=sessionsBetween(dates[0],dates[7]);
+  const allWeekEvents=activityEventList().filter(event=>event.date>=from&&event.date<until);
   const totals=activityTotals(weekSessions,weekMatches);
   const loggedSets=home?weekSessions.reduce((total,session)=>total+counts(session).done,0):0;
   const selectedIndex=dates.findIndex(date=>+date===selected);
   const selectedMatches=selectedIndex<0?[]:matches.filter(match=>match.date===dateKey(dates[selectedIndex]));
   const selectedSessions=selectedIndex<0||selectedIndex>6?[]:sessionsBetween(dates[selectedIndex],dates[selectedIndex+1]);
+  const selectedPlanned=selectedIndex<0?[]:allWeekEvents.filter(e=>e.date===dateKey(dates[selectedIndex])&&e.kind==='gym');
   return '<section class="panel activity weekly-overview'+(home?' training-week':'')+'"><div class="section-title"><div><h2>'+(home?'This week':'Weekly activity')+'</h2><p>'+
     dateFormat.format(dates[0])+' – '+dateFormat.format(dates[6])+'</p></div>'+
-    (home?'<button class="quiet" data-action="matches">'+icon('calendar')+'<span>Sports calendar</span></button>':
+    (home?'<button class="quiet" data-action="matches">'+icon('calendar')+'<span>Full calendar</span></button>':
       '<div class="week-nav"><button class="quiet" data-week="-1" aria-label="Previous week">Prev</button><button class="quiet" data-week="1" aria-label="Next week" '+(weekOffset===0?'disabled':'')+'>Next</button></div>')+'</div>'+
     '<div class="activity-days">'+dates.slice(0,7).map((date,i)=>{
       const sessions=sessionsBetween(date,dates[i+1]);
       const events=weekMatches.filter(match=>match.date===dateKey(date));
+      const plannedGym=allWeekEvents.some(e=>e.date===dateKey(date)&&e.kind==='gym');
       const live=state.active&&dateKey(new Date(state.active.start))===dateKey(date);
-      return '<button class="activity-day'+(sessions.length||live?' has-workout':'')+(events.length?' has-match':'')+'" '+(home?'data-home-date':'data-history-date')+'="'+(+date)+
-        '" aria-pressed="'+(selected===+date)+'" aria-label="'+dateFormat.format(date)+(sessions.length||live?', gym activity':'')+(events.length?', '+events.map(sportName).join(', '):'')+'"'+
+      return '<button class="activity-day'+(sessions.length||live||plannedGym?' has-workout':'')+(events.length?' has-match':'')+'" '+(home?'data-home-date':'data-history-date')+'="'+(+date)+
+        '" aria-pressed="'+(selected===+date)+'" aria-label="'+dateFormat.format(date)+(sessions.length||live?', gym activity':'')+(plannedGym?', scheduled gym':'')+(events.length?', '+events.map(sportName).join(', '):'')+'"'+
         (today===dateKey(date)?' aria-current="date"':'')+'><span>'+dayFormat.format(date)+'</span><strong>'+date.getDate()+'</strong><span class="day-markers" aria-hidden="true">'+
-        (sessions.length||live?'<i class="day-gym"></i>':'')+(events.some(e=>e.sport!=='pickleball')?'<i class="day-cricket"></i>':'')+
-        (events.some(e=>e.sport==='pickleball')?'<i class="day-pickleball"></i>':'')+'</span></button>';
+        (sessions.length||live?'<i class="day-gym"></i>':plannedGym?'<i class="day-gym day-planned"></i>':'')+(events.some(e=>!e.sport||e.sport==='cricket')?'<i class="day-cricket"></i>':'')+
+        (events.some(e=>e.sport==='pickleball')?'<i class="day-pickleball"></i>':'')+(events.some(e=>e.sport&&!['pickleball','cricket'].includes(e.sport))?'<i class="day-other"></i>':'')+'</span></button>';
     }).join('')+'</div>'+
-    '<div class="week-legend"><span><i class="day-gym"></i>Gym</span><span><i class="day-cricket"></i>Cricket</span><span><i class="day-pickleball"></i>Pickleball</span></div>'+
-    (selectedIndex>=0?'<div class="week-selection'+(!selectedSessions.length&&!selectedMatches.length?' week-selection-empty':'')+'"><strong>'+dateFormat.format(dates[selectedIndex])+'</strong>'+
-      (selectedSessions.length||selectedMatches.length?
+    '<div class="week-legend"><span><i class="day-gym"></i>Gym</span><span><i class="day-cricket"></i>Cricket</span><span><i class="day-pickleball"></i>Pickleball</span><span><i class="day-other"></i>Other</span><span><i class="day-gym day-planned"></i>Planned gym</span></div>'+
+    (selectedIndex>=0?'<div class="week-selection'+(!selectedSessions.length&&!selectedMatches.length&&!selectedPlanned.length?' week-selection-empty':'')+'"><strong>'+dateFormat.format(dates[selectedIndex])+'</strong>'+
+      (selectedSessions.length||selectedMatches.length||selectedPlanned.length?
         '<ul>'+selectedSessions.map(s=>'<li>'+clean(sessionDay(s).short)+' · '+activityDuration(s.end-s.start)+'</li>').join('')+
+        selectedPlanned.map(event=>'<li>'+clean(event.title)+' · Scheduled'+(event.time?' · '+formatActivityTime(event.time):'')+'</li>').join('')+
         selectedMatches.map(match=>'<li>'+sportName(match)+' · '+clean(match.title)+(match.minutes?' · '+activityDuration(match.minutes*60000):' · Scheduled')+'</li>').join('')+'</ul>':
         '<p class="muted">'+(state.active&&dateKey(new Date(state.active.start))===dateKey(dates[selectedIndex])?'Workout in progress':'No activity logged')+'</p>')+'</div>':'')+
     '<div class="week-totals"><div><span>Total activity</span><strong>'+activityDuration(totals.gym+totals.sport)+'</strong></div>'+
@@ -274,18 +278,18 @@ function training() {
   const dayButtons=days.map((item,index)=>
     '<button class="program-choice" data-day="'+index+'" aria-pressed="'+(index===dayIndex)+'">'+
     '<span class="program-choice-icon">'+icon(item.icon)+'</span>'+
-    '<span><small>Day '+(index+1)+'</small><strong>'+clean(item.short)+'</strong><span class="program-focus">'+clean(item.focus)+'</span></span>'+
+    '<span><small>'+(index===customDayIndex?'Flexible':'Day '+(index+1))+'</small><strong>'+clean(item.short)+'</strong><span class="program-focus">'+clean(item.focus)+'</span></span>'+
     (active?.day===index?'<span class="live-dot" aria-label="Active workout"></span>':'')+'</button>').join('');
   return '<div class="training-dashboard">'+
     '<header class="training-heading"><h1>Training</h1><a class="training-date" href="#training-week" title="View this week’s activity">'+icon('calendar')+
     '<span>'+clean(new Intl.DateTimeFormat(undefined,{weekday:'short',month:'long',day:'numeric'}).format(new Date()))+'</span></a></header>'+
     '<div class="training-lead"><section class="training-feature" aria-labelledby="featured-workout">'+
-      '<div class="feature-copy"><p class="feature-kicker">'+(active?'<span class="feature-live"></span> Workout in progress':'Planet Fitness · Day '+(featureIndex+1))+'</p>'+
+      '<div class="feature-copy"><p class="feature-kicker">'+(active?'<span class="feature-live"></span> Workout in progress':featureIndex===customDayIndex?'Your routine':'Planet Fitness · Day '+(featureIndex+1))+'</p>'+
       '<h2 id="featured-workout">'+clean(featureDay.name)+'</h2>'+
       '<div class="feature-meta"><span>'+icon('training')+featureDay.exercises.length+' exercises</span>'+
       (active?'<span>'+icon('clock')+'<span data-elapsed>'+clock(Date.now()-active.start)+'</span></span>':'')+'</div>'+
-      '<div class="feature-actions"><button class="primary" data-action="'+(active?'resume':'checkin')+'">'+icon('play')+(active?'Resume workout':'Start full workout')+'</button>'+
-      (!active?'<button class="quiet feature-quick" data-express-day="'+dayIndex+'">Quick workout · 30 min</button>':active.mode==='express'?'<button class="quiet feature-quick" data-action="expand-workout">Switch to full workout</button>':'')+'</div></div></section>'+
+      '<div class="feature-actions"><button class="primary" data-action="'+(active?'resume':'checkin')+'">'+icon('play')+(active?'Resume workout':featureIndex===customDayIndex?'Start custom workout':'Start full workout')+'</button>'+
+      (!active&&dayIndex===customDayIndex?'<button class="quiet feature-quick" data-schedule-add="'+dayIndex+'">Build custom plan</button>':!active?'<button class="quiet feature-quick" data-express-day="'+dayIndex+'">Quick workout · 30 min</button>':active.mode==='express'?'<button class="quiet feature-quick" data-action="expand-workout">Switch to full workout</button>':'')+'</div></div></section>'+
       '<div class="training-calendar" id="training-week">'+activityCalendar(true)+'</div></div>'+
     '<div class="training-body"><section class="training-plan" aria-labelledby="training-plan-title"><header class="training-section-title">'+
       '<h2 id="training-plan-title">Workout plan</h2>'+
@@ -293,11 +297,11 @@ function training() {
       '<div class="program-choices" role="group" aria-label="Training days">'+dayButtons+'</div>'+
       '<div class="plan-list-heading"><div><h3>'+clean(day.name)+'</h3><p class="muted">'+
       (mine?setCount.done+' of '+setCount.total+' sets saved':day.exercises.length+' exercises')+'</p></div>'+
-      '<div class="plan-controls"><button class="quiet" data-edit-plan="'+dayIndex+'">Edit day</button>'+
+      '<div class="plan-controls"><button class="quiet" data-calendar-plan="'+dayIndex+'">Schedule</button><button class="quiet" data-edit-plan="'+dayIndex+'">Edit day</button>'+
       '<button class="primary add-exercise-button" data-schedule-add="'+dayIndex+'"'+(mine?' data-workout-start="'+active.start+'"':'')+'>'+icon('plus')+'Add exercise</button></div></div>'+
       (day.muscles?'<ul class="muscle-coverage" aria-label="Muscles trained">'+day.muscles.map(muscle=>'<li>'+muscle+'</li>').join('')+'</ul>':'')+
       (mine?'<progress class="session-progress" max="'+Math.max(1,setCount.total)+'" value="'+setCount.done+'" aria-label="Workout sets completed"></progress>':'')+
-      '<div class="exercise-list">'+day.exercises.map(exercise=>exerciseRow(exercise,mine)).join('')+'</div></section>'+
+      '<div class="exercise-list">'+(day.exercises.length?day.exercises.map(exercise=>exerciseRow(exercise,mine)).join(''):'<div class="custom-empty"><span class="circle">'+icon('plus')+'</span><h3>Your workout, your way</h3><p>Choose any exercise, set your reps and sets, and save your own plan.</p><button class="primary" data-schedule-add="'+dayIndex+'">Add your first exercise</button></div>')+'</div></section>'+
     '<aside class="training-support" aria-label="Training tools">'+trainerCard()+
       '<section class="panel training-note"><div class="side-head"><span class="circle">'+icon('target')+'</span><h2>Session guide</h2></div><h3>'+day.tip+'</h3><p>'+day.guidance+'</p></section>'+
       restPanel()+matchCard()+'</aside></div>'+
@@ -328,7 +332,7 @@ function workout() {
   const saved=sessionSlotDone(session,cursor);
   const previousVariantSets=saved-savedSets(session,exercise[0]).length;
   return '<div class="workout-top"><button class="quiet" data-view="training">Back to plan</button><span class="workout-time">'+icon('clock')+'<span data-elapsed>'+clock(Date.now()-session.start)+'</span></span><button class="quiet" data-action="checkout">Finish workout</button></div>'+
-    '<header class="workout-heading"><div><span class="eyebrow">DAY '+(session.day+1)+' · '+(session.mode==='express'?'30-MINUTE PLAN':'FULL WORKOUT IN PROGRESS')+'</span><h1>'+day.name+'</h1></div><span class="workout-count"><strong>'+count.done+' / '+count.total+'</strong> sets saved</span></header>'+
+    '<header class="workout-heading"><div><span class="eyebrow">'+(session.day===customDayIndex?'CUSTOM':'DAY '+(session.day+1))+' · '+(session.mode==='express'?'30-MINUTE PLAN':'FULL WORKOUT IN PROGRESS')+'</span><h1>'+day.name+'</h1></div><span class="workout-count"><strong>'+count.done+' / '+count.total+'</strong> sets saved</span></header>'+
     (session.mode==='express'?'<div class="panel expand-session"><p class="muted">Want to do the full plan? Your logged sets will be kept.</p><button class="secondary" data-action="expand-workout">Switch to full workout</button></div>':'')+'<progress class="session-progress" max="'+Math.max(1,count.total)+'" value="'+count.done+'" aria-label="Workout sets saved"></progress>'+workoutWarmup(session)+
     '<div class="guided-grid"><section class="panel exercise-workbench" aria-labelledby="workout-exercise"><div class="workbench-head">'+thumb(exercise)+'<div><p>Exercise '+(cursor+1)+' of '+day.exercises.length+'</p><h2 id="workout-exercise" tabindex="-1">'+clean(exercise[1])+'</h2><span>'+clean(exercise[2])+' · '+exerciseDose(exercise)+'</span></div></div>'+
     '<div class="workbench-tools">'+(exerciseVideo(exercise)||exercise[8]?.photo||poses[exercise[0]]?'<button class="quiet workbench-demo" data-exercise="'+exercise[0]+'" data-demo-only="true">'+icon('play')+(equipmentGuide[exercise[0]]||exerciseStills.has(exercise[0])||exercise[8]?.photo?'Exercise guide':'Watch demo')+'</button>':'')+
@@ -346,7 +350,7 @@ function workout() {
 function library() {
   return '<section class="page-header"><span class="eyebrow">FORM LIBRARY</span><h1>Exercises</h1><p>Find your machine and watch a real demo for every exercise.</p></section><div class="library-bar">'+
     '<label class="search">'+icon('search')+'<input type="search" id="query" aria-label="Search exercises" placeholder="Search exercises or equipment" value="'+clean(query)+'"></label>'+
-    '<div class="filters" aria-label="Filter exercises">'+[-1,0,1,2,-2].map(i=>'<button data-filter="'+i+'" aria-pressed="'+(libraryFilter===i)+'">'+(i===-2?icon('heart')+'Favorites':i===-1?'All exercises':planetFitnessDays[i].short)+'</button>').join('')+'</div></div><div class="library-grid" id="library-results">'+libraryResults()+'</div>';
+    '<div class="filters" aria-label="Filter exercises">'+[-1,0,1,2,customDayIndex,-2].map(i=>'<button data-filter="'+i+'" aria-pressed="'+(libraryFilter===i)+'">'+(i===-2?icon('heart')+'Favorites':i===-1?'All exercises':planetFitnessDays[i].short)+'</button>').join('')+'</div></div><div class="library-grid" id="library-results">'+libraryResults()+'</div>';
 }
 function libraryResults() {
   const matches=exerciseCatalog().filter(({exercise,days})=>(libraryFilter===-1||days.has(libraryFilter)||(libraryFilter===-2&&isFavorite(exercise[0])))&&exercise.slice(1,3).join(' ').toLowerCase().includes(query.trim().toLowerCase()));
@@ -372,7 +376,7 @@ function history() {
 }
 function render(scroll=false) {
   screen.innerHTML=(storageWarning?'<p class="warning">Workout storage is unavailable in this browser. Your changes may only last for this visit.</p>':'')+
-    (view==='workout'?workout():view==='training'?training():view==='library'?library():view==='nutrition'?nutrition():history());
+    (view==='workout'?workout():view==='training'?training():view==='library'?library():view==='nutrition'?nutrition():view==='calendar'?calendarView():history());
   document.querySelectorAll('.main-nav button').forEach(button=>{
     if (button.dataset.view===(view==='workout'?'training':view)) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
@@ -775,27 +779,15 @@ dialog.addEventListener('submit',event=>{
     submitTrainingExercise(event.target);
     return;
   }
-  if (event.target.id!=='match-form') return;
-  event.preventDefault();
-  const data=new FormData(event.target);
-  const date=data.get('date');
-  const sport=data.get('sport')==='pickleball'?'pickleball':'cricket';
-  const title=data.get('title').trim()||(sport==='pickleball'?'Pickleball session':'Cricket match');
-  if (!validDateKey(date)) return;
-  state.matches??=[];
-  const minutes=Number(data.get('minutes')??0);
-  if (!Number.isInteger(minutes)||minutes<0||minutes>1440) return;
-  const index=event.target.dataset.matchIndex===undefined?state.matches.findIndex(match=>match.date===date&&match.title===title&&sportName(match)===sportName({sport})):Number(event.target.dataset.matchIndex);
-  const match={date,title,sport,...(minutes?{minutes}:{})};
-  if (index<0) state.matches.push(match);
-  else state.matches[index]=match;
-  persist(); render(); showMatches();
+  if (event.target.id==='activity-form') { event.preventDefault(); saveActivity(event.target); return; }
+
 });
 dialog.addEventListener('change',event=>{
   if (event.target.name==='barcode-photo') readBarcodePhoto(event.target);
   if (['meal-photo','meal-gallery'].includes(event.target.name)) previewMealPhoto(event.target);
   if (event.target.id==='backup-file') restoreFile(event.target);
   if (event.target.id==='training-exercise-picker') syncSchedulePicker(event.target);
+  if (event.target.name==='sport'&&event.target.form?.id==='activity-form') updateActivityForm(event.target.form);
 });
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
 dialog.addEventListener('close',()=>{
@@ -806,7 +798,7 @@ document.addEventListener('click', async event=>{
   const button=event.target.closest('button');
   if (!button) return;
   const d=button.dataset;
-  if (handleNutritionClick(button)) return;
+  if (handleCalendarClick(button)||handleNutritionClick(button)) return;
   if (d.addSet!==undefined||d.removeSet!==undefined) {
     changeWorkoutSets(button,d.addSet??d.removeSet,d.addSet!==undefined?1:-1);
     return;
@@ -834,8 +826,8 @@ document.addEventListener('click', async event=>{
     screen.querySelector('[data-readiness="'+d.readiness+'"]')?.focus({preventScroll:true});
     return;
   }
-  if (d.view) { view=d.view; render(true); return; }
-  if (d.day!==undefined) { dayIndex=Number(d.day); render(); screen.querySelector('[data-day="'+dayIndex+'"]').focus({preventScroll:true}); return; }
+  if (d.view) { if(d.view==='calendar'){openCalendar();return;} view=d.view; render(true); return; }
+  if (d.day!==undefined) { dayIndex=Number(d.day); render(); screen.querySelector('[data-day="'+dayIndex+'"]')?.focus({preventScroll:true}); return; }
   const workoutStart=d.workoutStart===undefined?null:Number(d.workoutStart);
   if (d.exercise) {
     openExercise(d.exercise,d.demoOnly==='true',null,{plan:d.planPreview,day:d.planDay,add:d.addPreview,workoutStart:d.workoutStart});
@@ -861,7 +853,8 @@ document.addEventListener('click', async event=>{
       if (!choice) return;
       overrides[id]=choice.exercise;
     } else if (d.planRemove) {
-      if (scheduledDay(state,day).exercises.length<=1) { toast('Keep at least one exercise on this day.'); return; }
+      if (day===customDayIndex) { const removeId=d.planRemove??d.scheduleRemove; state.trainingAdditions[day]=scheduledAdditions(state,day).filter(exercise=>exercise[0]!==removeId); if(state.trainingOverrides?.[day]) delete state.trainingOverrides[day][removeId]; persist(); render(); if(d.planRemove) editTrainingDay(day); else openTrainingSchedule(day); return; }
+      if (day!==customDayIndex&&scheduledDay(state,day).exercises.length<=1) { toast('Keep at least one exercise on this day.'); return; }
       overrides[id]=null;
     } else {
       if (scheduledDay(state,day).exercises.some(exercise=>exercise[0]===id)) { toast('This exercise is already on the plan.'); return; }
@@ -872,7 +865,8 @@ document.addEventListener('click', async event=>{
   if (d.scheduleEdit) { openTrainingSchedule(Number(d.scheduleDay),d.scheduleEdit); return; }
   if (d.scheduleRemove) {
     const day=Number(d.scheduleDay);
-    if (scheduledDay(state,day).exercises.length<=1) { toast('Keep at least one exercise on this day.'); return; }
+    if (day===customDayIndex) { const removeId=d.planRemove??d.scheduleRemove; state.trainingAdditions[day]=scheduledAdditions(state,day).filter(exercise=>exercise[0]!==removeId); if(state.trainingOverrides?.[day]) delete state.trainingOverrides[day][removeId]; persist(); render(); if(d.planRemove) editTrainingDay(day); else openTrainingSchedule(day); return; }
+      if (day!==customDayIndex&&scheduledDay(state,day).exercises.length<=1) { toast('Keep at least one exercise on this day.'); return; }
     const overrides=(state.trainingOverrides??={})[day]??={};
     overrides[d.scheduleRemove]=null;
     persist(); render(); openTrainingSchedule(day); return;
@@ -1043,8 +1037,8 @@ document.addEventListener('click', async event=>{
       {
         const elapsed=pendingTreadmillSeconds(state.active);
         if (elapsed) saveTreadmillTime(elapsed);
-        const {version,day,start,sets,swaps,effort,additions,planExercises,variantOwners,skipped,treadmillTargetMinutes,mode}=state.active;
-        state.history.unshift({version,day,start,sets,swaps,effort,additions,planExercises,variantOwners,skipped,treadmillTargetMinutes,mode,end:Date.now(),rating:dialog.querySelector('#session-rating').value||undefined,notes:dialog.querySelector('#session-notes').value.trim()});
+        const {version,day,start,sets,swaps,effort,additions,planExercises,variantOwners,skipped,treadmillTargetMinutes,mode,scheduledGymId}=state.active;
+        state.history.unshift({version,day,start,sets,swaps,effort,additions,planExercises,variantOwners,skipped,treadmillTargetMinutes,mode,scheduledGymId,end:Date.now(),rating:dialog.querySelector('#session-rating').value||undefined,notes:dialog.querySelector('#session-notes').value.trim()});
       }
       state.active=null; restEnd=0; historyDate=null; weekOffset=0;
       persist(); dialog.close(); view='history'; render(true); showWorkoutRecap(state.history[0]); toast('Workout saved.'); break;

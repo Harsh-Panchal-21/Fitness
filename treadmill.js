@@ -152,7 +152,7 @@ function treadmillPace(seconds, miles) {
 
 function showTreadmillSettings() {
   const settings = state.cardioSettings;
-  const dailyFields = planetFitnessDays.map((day, index) => {
+  const dailyFields = planetFitnessDays.slice(0,3).map((day, index) => {
     const target = settings?.targets[index] ?? day.exercises.find(exercise => exercise[0] === 'treadmill')[4];
     return '<label>Day ' + (index + 1) + ' treadmill target (min)<input required type="number" min="1" max="1439" name="day-' + index + '" value="' + target + '"></label>';
   }).join('');

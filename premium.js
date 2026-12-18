@@ -5,6 +5,7 @@ const expressExercises = [
 ];
 
 function expressPlan(dayIndex, exercises) {
+  if (!expressExercises[dayIndex]) return exercises;
   return expressExercises[dayIndex].map(id => exercises.find(exercise => exercise[0] === id)).filter(Boolean).map(exercise => {
     const entry = [...exercise];
     if (entry[0] === 'treadmill') entry[4] = String(Math.min(5, Number(entry[4])));
@@ -14,7 +15,7 @@ function expressPlan(dayIndex, exercises) {
 }
 
 function sportName(event) {
-  return event.sport === 'pickleball' ? 'Pickleball' : 'Cricket';
+  return sportTypes[event.sport]??'Cricket';
 }
 
 function workoutDock(exercise, next) {
@@ -64,19 +65,23 @@ function showWorkoutRecap(session) {
     '<button class="primary wide" data-session="0">View workout details</button>');
 }
 
-function startWorkout(mode) {
+function startWorkout(mode,scheduledGymId=null) {
   if (state.active) return;
+  if (dayIndex===customDayIndex) mode='full';
   const plan=scheduledDay(state,dayIndex,mode).exercises;
-  if (!plan.length) { toast('Add an exercise or start the full workout.'); return; }
+  if (!plan.length) { view='training'; render(true); openTrainingSchedule(dayIndex); toast('Add your first exercise, then start your workout.'); return; }
+  const today=dateKey(new Date());
+  const linked=(state.gymSchedule??[]).find(event=>event.date===today&&event.plan===dayIndex&&!gymEventCompleted(event)&&(!scheduledGymId||event.id===scheduledGymId));
   armTimerAudio();
   treadmillAlerted=false;
   state.active = {
     version:programVersion, day:dayIndex, start:Date.now(), cursor:0, sets:{}, restUntil:0,
     treadmillTargetMinutes:state.cardioSettings?.targets[dayIndex],
-    planExercises:plan.map(exercise=>[...exercise]),variantOwners:{},skipped:[]
+    planExercises:plan.map(exercise=>[...exercise]),variantOwners:{},skipped:[],...(linked?{scheduledGymId:linked.id}:{})
   };
   if (mode==='express') state.active.mode='express';
   restEnd=0;
+  if(dialog.open)dialog.close();
   view='workout';
   persist();
   render(true);
