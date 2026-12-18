@@ -1,58 +1,102 @@
-# Crease Strength Trainer
+# Crease Strength Trainer — GitHub Pages + Vercel
 
-The website includes a navy-and-white mobile and desktop layout, a nutrition scanner and meal log, a cricket and pickleball calendar, a suggested workout on the Training page, full and 30-minute gym plans, one-handed workout controls, automatic rest, workout recaps, set comparisons, treadmill tracking, and optional device sync.
+This release keeps the existing Crease Strength navy-and-white mobile and desktop interface, including workout plans, exercise demonstrations, extra sets, training preferences, sports calendar, treadmill, progress, food scanner and meal history. No DreamHost, Python CGI or database is required.
 
-## Open the app
+## 1. Before updating — protect your saved history
 
-On Windows, right-click the ZIP and choose **Extract All**. Open the extracted `crease-strength` folder. The HTML, JavaScript, CSS, and `media` directory should be together. For the full local preview, including YouTube embeds, use the local server below.
+On each device, open your existing app, go to **Progress → Backup and restore → Download backup**, and keep the JSON file. If you keep the same GitHub Pages website origin and browser profile, existing local workouts and meals will remain available. If you change the domain or browser, import the backup on the new site. Do not clear browser website data.
 
-## Run locally
+This release does not perform automatic device sync. It stores workouts, meal history and preferences on each device and supports backup/restore. If your previous version actually used a working sync server, make sure all devices have exported their latest records before switching. Scanner credentials never travel with backup files.
 
-Unzip the archive. In a terminal inside the `crease-strength` folder, run `python3 sync.cgi serve` and open [localhost:8080](http://localhost:8080). Use `py sync.cgi serve` on Windows if that is your Python command. The local preview listens only on your computer.
+## 2. Update your GitHub Pages repository
 
-## Use the training dashboard
+1. Extract the ZIP. It contains a folder named `crease-strength`. Copy its **contents**, including the `vercel-api` folder, into the existing GitHub repository where your app's `index.html` currently lives. Preserve your repository's .git directory and existing Pages settings. Publish from the same folder/branch you already use.
+2. Delete the obsolete `sync.cgi`, `nutrition_server.py` and `sync.js` files from that repository. They are not used by this release. Keep any unrelated files.
+3. Commit and push the updated code. For example, from the repository root after copying files:
 
-The Training page puts the selected workout, weekly calendar, and day selector together. Tap the date above the workout to jump to the weekly calendar.
+   ```sh
+   git add -A
+   git commit -m "Add Vercel nutrition scanner"
+   git push
+   ```
 
-- Add cricket matches, pickleball games, or practice dates under **Calendar** on Training or **Sports calendar** in the desktop sidebar. The suggested gym session leaves the heavy leg day out of its suggestions within two days of a scheduled sport event.
-- Pick **30-minute plan** on the Training page for a shorter session. Its set count and exercise list are saved with that workout. Actual workout length depends on your pace.
-- Set **Automatic rest** on a strength exercise. On phones, **Save set** and **Next exercise** stay within reach. Enter reps for the set before saving it from the bottom controls.
-- Select a training day and use **Add exercise** to browse suggestions with photos and videos, or **Create custom exercise** to enter your own sets, target, notes, and optional HTTPS photo and YouTube links.
-- During a full or 30-minute workout, tap **Add exercise**, choose a suggested exercise or create a custom one, then tap **Add to this workout**. The app opens the new exercise for logging and keeps your saved sets. This adds it to the current session. To add it to future workouts, use **Edit day → Add exercise**.
-- Use **Edit day** to replace, remove, or restore an exercise for future workouts. Use **Replace or skip** in an active workout to make a change just for that session while keeping completed sets. The default plans offer four to six substitutes per exercise. Customized plans can show fewer if some substitutes are already assigned. Each built-in substitute has an exercise or equipment photo and a YouTube demo.
-- The **This week** calendar highlights today and marks gym, cricket, and pickleball days. Use **Sports calendar → Edit / log time** to enter minutes actually played. Total activity adds workout time and logged sports time. Treadmill time is already part of the workout and is displayed separately without being added twice.
-- The rest timer and treadmill target play a chime while the app is active and sound is enabled. Use **Test sound** after opening the app on your device. Workout clocks use `h:mm:ss` after the first hour.
-- After you log a set, the comparison shows what you did for that set last time. At the end of the workout, the recap shows duration, sets, treadmill time and pace when available, and personal bests.
+   Check your staged files before committing. The included .gitignore ignores local environment files; do not commit API credentials, private keys or personal backups. If your repository already has a .gitignore, merge these ignore rules rather than replacing unrelated rules.
+4. Keep your existing GitHub Pages URL, for example `https://YOUR-USERNAME.github.io/crease-strength/`. The app will work with manual logging and workouts even before the scanner is connected.
 
-## Nutrition and meal scanning
+For local UI testing only: serve the folder with `python -m http.server 8080` or `npx serve .`. A local static server cannot run the nutrition API. AI lookups require the deployed HTTPS frontend with its origin configured below.
 
-- Open **Nutrition → Scan food** or **Log manually**. Quick foods and manual entry work immediately. Quick foods are starting estimates for common portions, so edit the servings and numbers for your recipe.
-- Choose **Meal photo** or **Nutrition label**, take a photo, add any portion notes, and tap **Analyze photo**. The result is a draft. Edit each food’s amount and calories, protein, carbs and fat per serving, then tap **Save meal**. Photos are sent only when you request analysis. The app saves the nutrition entries and keeps images out of meal history, sync snapshots, and backups.
-- The Daily log shows the selected date’s nutrition totals, alongside the seven-day record. Old meal entries without carbohydrate or fat values remain valid; an unknown macro is shown as a dash and a partial total as a plus sign. The display describes logged food only, not a calorie goal.
-- For packages, photograph the barcode or type its digits and tap **Look up barcode**. Lookup uses Open Food Facts. Check its serving size against the package.
-- To enable lookups, upload the full release to your own HTTPS host with Python CGI, keep `nutrition_server.py` beside `sync.cgi`, and connect **Device sync** with your private sync key. If you need a key, use the instructions below. Locally you can use `python3 sync.cgi serve` on localhost.
-- For photo analysis, set `OPENAI_API_KEY` in the server environment or run `python3 sync.cgi configure-food-scan` in the hosting shell and paste your API key at the hidden prompt. It is stored outside the web directory. The scanner uses the OpenAI API, which has separate usage billing, and defaults to `gpt-6.1-terra` (override via the server-only `CREASE_NUTRITION_MODEL` environment variable if necessary). An installation allows up to 30 photo analyses and 100 barcode lookups per UTC day. Barcode lookup works with device sync and no OpenAI key.
-- Photo estimates depend on the visible food and your notes. For rotli and shak, add the number and size of the rotli, the portion of shak, and oil or ghee if you know it. Use the printed label or measured portions when available.
-- The ZXing barcode decoder is bundled in `vendor/` with its Apache 2.0 license. Photos and label values are processed for logging, with no medical or nutrition targets assigned by the app.
+## 3. Create your Vercel backend
 
-## Upload to DreamHost and connect two devices
+1. Sign in to [Vercel](https://vercel.com/) using your GitHub account. Select **Add New → Project** and import the same GitHub repository.
+2. Set **Root Directory** to `vercel-api` (if your app files are in a folder such as `docs`, set it to `docs/vercel-api`). Choose framework preset **Other**. Leave the Build Command, Install Command and Output Directory at defaults. The backend uses Node.js with no external npm packages. The static landing page is in `public/`; the server function is in `api/nutrition.js`.
+3. Generate your own scanner access key on your computer with Node.js (do this in a terminal, not in GitHub):
 
-1. Upload the contents of `crease-strength` to the domain's web directory and enable HTTPS. Keep the relative paths together. The website files also run on a static host.
-2. To enable sync, open your DreamHost shell in the directory that contains `sync.cgi`. Run `chmod 755 sync.cgi`, then run `python3 sync.cgi create-key`. The command prints a private key. If your server uses another Python path, update the first line of `sync.cgi` to match it.
-3. Open the new HTTPS site on both devices. Use **Device sync** in the desktop sidebar or on the Progress screen and enter the same key on each device. You can also select **Sync now**. If both devices have local changes, **Merge and sync** combines their saved workout histories and keeps settings from the device initiating the merge where both have settings.
+   ```sh
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
 
-The sync database is created under `~/.crease-strength/`, outside the web directory. Sync covers saved workouts, meal logs, preferences, favorites, and scheduled training and sport events. Update all devices to this release so older versions do not discard the newly added macro fields. A workout in progress stays on the device where it started. The static website and local logging work without a connected device.
+   Copy the resulting 43-character private key. Keep it in a password manager. Use a different value from any OpenAI key or old sync key.
+4. Create an API project/key at [platform.openai.com/api-keys](https://platform.openai.com/api-keys) and configure API billing. API usage is separate from a ChatGPT subscription.
+5. Add the following **Environment Variables** in your Vercel project. Set them for Production, or for Preview too if you intentionally test previews.
 
-[DreamHost Python CGI setup](https://help.dreamhost.com/hc/en-us/articles/216128557-Guidelines-for-setting-up-a-Python-file-at-DreamHost)
+   | Name | Value |
+   |---|---|
+   | OPENAI_API_KEY | Your actual OpenAI API key (private; never put in GitHub or app settings) |
+   | CREASE_SCAN_KEY | The 43-character key generated in step 3 |
+   | CREASE_ALLOWED_ORIGINS | `https://YOUR-USERNAME.github.io` (use your actual GitHub Pages host; no repository path) |
 
-## Move existing data
+   If your frontend has a custom domain, set its HTTPS origin instead, e.g. `https://training.example.com`. Several exact HTTPS origins can be comma separated. Do not include repository paths or use a wildcard. Scanner settings use the Vercel deployment's URL, **not** the GitHub Pages URL.
 
-Download a JSON backup from **Progress → Backup and restore** on your old site. Import it on the updated site before pairing your second device. Existing Crease Strength backups work with this release. For the same website origin, keep your browser storage and existing private sync key; do not clear site data. Back up from Progress first and upload the new files over the old app. Do not delete the server’s private sync database.
+   Optional environment variable: `CREASE_NUTRITION_MODEL` defaults to `gpt-6.1-terra`; if you set another model it must support image input and structured outputs via OpenAI Responses API.
 
-On iPhone, open the hosted HTTPS site in Safari and choose **Share → Add to Home Screen**. Equipment videos use YouTube.
+6. Deploy. If your Vercel project is already deployed, redeploy after adding/changing environment variables. Use its stable production URL, e.g. `https://your-crease-scanner.vercel.app`. The production scanner route must be accessible to your GitHub Pages app; if Vercel Deployment Protection intercepts it with a login page, configure production access for this scanner-only project. The endpoint itself always requires your scanner key for requests.
+7. Visit the production URL and confirm it shows a Crease Strength Scanner landing page. The landing page does not test your OpenAI API key.
 
-## Trainer dashboard
+## 4. Connect scanner and start using the app
 
-Open **Training → Set up training** to choose your main goal, target gym days, and typical session length. Use the readiness check on the Training page before you start. A 30-minute preference or low-energy check-in selects the shorter routine. The planner considers your saved training this week and the next cricket or pickleball date. You can choose any day manually.
+1. Open your existing GitHub Pages Crease Strength app. Open **Nutrition → Scanner settings** (also available from the desktop sidebar and Progress).
+2. Paste your Vercel deployment URL and the private **CREASE_SCAN_KEY** value. Select **Save and test connection**. This checks the deployment and scanner key and detects whether an OpenAI API key is configured on the server; it does not make a paid AI call or prove model access.
+3. Choose **Nutrition → Scan food → Take photo** or **Choose photo**. Select Meal photo or Nutrition label; add portion notes (optional); select **Analyze photo**. Review and correct the returned foods, amounts, serving units, calories, protein, carbohydrates and fat. Select **Save meal**.
+4. For packaged foods, use **Scan package**, enter the barcode digits or photograph it, then tap **Look up barcode**. If the product is missing or incomplete, scan its label or enter values manually. Barcode lookups use Open Food Facts and do not require an OpenAI API key.
+5. Use daily logs and the 7-day history to review recorded meals. Meal photos are re-encoded and stripped of EXIF metadata before transmission. The photo and notes are sent to Vercel and OpenAI only if you analyze the photo. The app stores the editable numeric estimates, not the photos.
 
-The workout screen includes a warm-up checklist and exercise cues. At checkout, you can add a session rating. Your training preferences, daily check-in, and saved session ratings travel with backups and device sync. An in-progress warm-up checklist stays with your active workout and its local backup.
+Estimates are not measurements: a photo cannot reliably determine exact quantities, cooking oil or hidden ingredients. Label values and measured portions can be more accurate. Unknown macros remain unknown rather than being counted as zero. The app does not set calorie targets or give diet advice.
+
+## 5. Privacy, costs and troubleshooting
+
+- The OpenAI API key is used only by the Vercel server. Your separate scanner access key is stored in your device's browser for requests and is not saved in GitHub or exported in backups. Protect it like a password. Anyone with the scanner key could make requests, even if they spoof a browser's Origin header; CORS is not authentication.
+- There is no server-side database or durable global request quota. The API validates the key, exact allowed origin, request size and photo data, and caps AI output and request time. Paid AI usage still depends on your requests. Set usage alerts and appropriate provider/project limits, monitor charges, and rotate the scanner key if it leaks. Reconnect your devices after rotation. Server logs/provider retention policies may apply to requests; the app itself does not keep photos or logs on Vercel.
+- **Could not reach scanner**: check the HTTPS Vercel production URL, the exact GitHub Pages HTTPS origin in `CREASE_ALLOWED_ORIGINS`, environment variables, production deployment protection and internet connection. Redeploy after changing environment variables.
+- **Incorrect key**: use the 43-character generated scanner key, not your OpenAI API key. If settings display Connected but photo scan fails, check the API key's billing/model access. Manual logging is still available.
+- **Old screen / private sync key**: be sure you uploaded the full release; wait for Pages deployment, close and reopen the site, reload once while online. The service worker cache version was updated. Do not clear site data without first exporting a backup.
+- **iPhone install**: open the GitHub Pages address in Safari → Share → Add to Home Screen. Launch that icon consistently to keep the same local records.
+- **New phone or computer**: export and import a backup under Progress. Automatic cross-device synchronization is intentionally not included; this avoids a database. Connect the scanner separately on each device.
+
+## Project structure
+
+```
+crease-strength/       # Copy contents into existing Pages publish folder
+  index.html
+  *.css                # Existing navy/white design
+  *.js                 # Training, workouts, scanner and meal log
+  manifest.webmanifest
+  sw.js
+  media/
+  vendor/
+  .nojekyll
+  .gitignore
+  README.md
+  vercel-api/          # Vercel Root Directory
+    api/nutrition.js   # Authenticated POST endpoint
+    public/index.html
+    package.json
+    vercel.json
+    .env.example       # Empty placeholders only
+    test/
+```
+
+Run the backend's mocked API tests locally with `cd vercel-api && npm test`. These tests check authorization, CORS, input rejection, provider-response handling and barcode fallback. Live paid service calls require your own keys and deployment.
+
+References: [Vercel Node.js functions](https://vercel.com/docs/functions/runtimes/node-js), [Vercel environment variables](https://vercel.com/docs/environment-variables), [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-6.1-terra).
+
+The scanner integration uses no third-party npm packages. The existing barcode decoder and exercise images remain bundled with their original credits.

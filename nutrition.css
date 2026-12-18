@@ -111,3 +111,6 @@
   .food-hero-actions button svg { width: 17px; }
 }
 @media(min-width:761px) and (max-width:960px) { .nutrition-layout { grid-template-columns: minmax(0,1fr); } }
+
+.nutrition-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.nutrition-heading .quiet { flex-shrink:0; }

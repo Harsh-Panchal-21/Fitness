@@ -77,7 +77,7 @@ function clean(value) {
   return String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function persist() {
-  try { localStorage.setItem(storageKey,JSON.stringify(state)); scheduleSync(); }
+  try { localStorage.setItem(storageKey,JSON.stringify(state)); }
   catch {
     storageWarning=true;
     toast('Your browser could not save this change. Keep this tab open.');
@@ -368,7 +368,7 @@ function history() {
     (selectedDate?'<button class="quiet" data-action="clear-date">All sessions</button>':'')+(state.history.length?'<button class="quiet" data-action="export">'+icon('download')+'Export CSV</button>':'')+'</div></div>'+
     (listed.length?'<div class="exercise-list">'+listed.map(({session:s,index:i})=>{const c=counts(s);return '<button class="exercise-row history-row" data-session="'+i+'"><span class="circle">'+icon(sessionDay(s).icon)+'</span><span class="exercise-label"><strong>'+sessionDay(s).name+'</strong><small>'+dateFormat.format(s.start)+' · '+timeFormat.format(s.start)+' to '+timeFormat.format(s.end)+'</small></span><span class="exercise-amount">'+c.done+' / '+c.total+' sets</span><span class="exercise-play">'+icon('log')+'</span></button>';}).join('')+'</div>':
       '<div class="panel empty"><span class="circle">'+icon('calendar')+'</span><h3>'+(selectedDate?'No sessions on this day':'No sessions yet')+'</h3><p>'+(selectedDate?'Pick another day or view all sessions.':'Your check-outs will appear here.')+'</p><button class="primary" '+(selectedDate?'data-action="clear-date">All sessions':'data-view="training">Go to training')+'</button></div>')+
-    '<div class="backup-footer"><button class="quiet" data-action="sync">Device sync</button><p class="storage-note">Workout history is saved on this device.</p><button class="quiet" data-action="backup">Backup and restore</button></div>';
+    '<div class="backup-footer"><button class="quiet" data-action="scanner-settings">Scanner settings</button><p class="storage-note">Workout and meal history are saved on this device.</p><button class="quiet" data-action="backup">Backup and restore</button></div>';
 }
 function render(scroll=false) {
   screen.innerHTML=(storageWarning?'<p class="warning">Workout storage is unavailable in this browser. Your changes may only last for this visit.</p>':'')+
@@ -755,9 +755,9 @@ dialog.addEventListener('submit',event=>{
     submitTrainerProfile(event.target);
     return;
   }
-  if (event.target.id==='sync-form') {
+  if (event.target.id==='scanner-form') {
     event.preventDefault();
-    pairSync(new FormData(event.target).get('key').trim());
+    saveScannerSettings(event.target);
     return;
   }
   if (event.target.id==='cardio-settings-form') {
@@ -1088,10 +1088,8 @@ document.addEventListener('click', async event=>{
       break;
     }
     case 'matches': showMatches(); break;
-    case 'sync': showSync(); break;
-    case 'sync-now': runSync(); break;
-    case 'sync-merge': runSync(true); break;
-    case 'sync-disconnect': disconnectSync(); break;
+    case 'scanner-settings': showScannerSettings(); break;
+    case 'scanner-disconnect': disconnectScanner(); break;
     case 'backup': showBackup(); break;
     case 'backup-download': backupDownload(); break;
     case 'clear-date': historyDate=null; render(); break;

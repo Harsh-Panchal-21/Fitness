@@ -1,8 +1,8 @@
 importScripts('./catalog.js','./videos.js');
 
-const cacheName = 'crease-v21-navy-nutrition';
+const cacheName = 'crease-v22-github-vercel';
 const files = [
-  './','./index.html','./style.css','./theme.css','./training.css','./nutrition.css','./premium-design.css','./nutrition.js','./vendor/zxing.min.js','./program.js','./catalog.js','./demos.js','./equipment.js','./videos.js','./extras.js','./schedule.js','./extras-ui.js','./treadmill.js','./premium.js','./sync.js','./trainer.js','./app.js','./manifest.webmanifest',
+  './','./index.html','./style.css','./theme.css','./training.css','./nutrition.css','./premium-design.css','./nutrition.js','./vendor/zxing.min.js','./program.js','./catalog.js','./demos.js','./equipment.js','./videos.js','./extras.js','./schedule.js','./extras-ui.js','./treadmill.js','./premium.js','./scanner.js','./trainer.js','./app.js','./manifest.webmanifest',
   './media/icon-180.png','./media/icon-192.png','./media/icon-512.png','./media/hero.webp',
   ...['chest','row','lat','cable','leg','calf','incline','bench','weights','machine-row','leg-curl','hip-adduction','treadmill'].map(name => './media/equipment/'+name+'.webp'),
   ...Array.from(exerciseStills, id => './media/exercise/'+id+'.webp')

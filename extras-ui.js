@@ -132,7 +132,7 @@ function effortControls(id) {
     '<button data-effort="'+key+'" aria-pressed="'+(state.active.effort?.[id]===key)+'">'+label+'</button>').join('')+'</div></div>';
 }
 function showBackup() {
-  modal('Backup and restore','<p class="cue">Download a backup of your workout history, favorites, match calendar, training schedule, treadmill settings, and active workout. Import it here on your new phone to merge those records.</p>'+
+  modal('Backup and restore','<p class="cue">Download a backup of your workout history, meal log, favorites, match calendar, training schedule, treadmill settings, and active workout. Import it here on your new phone to merge those records. Scanner credentials are not included.</p>'+
     '<div class="backup-actions"><button class="primary" data-action="backup-download">'+icon('download')+'Download backup</button><label>Import a backup<input id="backup-file" type="file" accept=".json,application/json" aria-label="Choose Crease Strength backup file"></label></div><p id="backup-status" class="muted" role="status"></p>');
 }
 function backupDownload() {

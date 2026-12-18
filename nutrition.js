@@ -97,7 +97,7 @@ function nutrition() {
   const meals=(state.foodLog??[]).filter(meal=>meal.date===date&&!meal.deleted);
   const totals=mealTotals(meals.flatMap(meal=>meal.items));
   const partial=macroFields.some(field=>totals.known[field]<totals.count);
-  return '<header class="nutrition-heading"><div><h1>Nutrition</h1><p>Keep a record of meals and portions.</p></div></header>'+
+  return '<header class="nutrition-heading"><div><h1>Nutrition</h1><p>Keep a record of meals and portions.</p></div><button class="quiet" data-action="scanner-settings">'+icon('camera')+'Scanner settings</button></header>'+
     '<section class="panel food-hero"><div class="food-hero-copy"><span class="food-hero-icon">'+icon('camera')+'</span><h2>Scan your meal</h2>'+
     '<p>Take a photo, review the estimate, and save your meal.</p><div class="food-hero-actions"><button class="primary" data-action="add-meal">'+icon('camera')+'Scan food</button>'+
     '<button class="quiet" data-action="add-meal-manual">'+icon('plus')+'Log manually</button></div></div></section>'+
@@ -150,13 +150,13 @@ function showMealEditor(id=null,method='photo') {
     '<label class="quiet food-file-button">Choose photo<input name="meal-gallery" type="file" accept="image/*" aria-label="Choose meal photo"></label></div></div>'+
     '<label>Portion notes<textarea name="meal-notes" rows="2" maxlength="400" placeholder="4 rotli, 1 cup shak, 1 teaspoon ghee"></textarea></label>'+
     '<button class="primary" type="button" data-food-lookup="photo">'+icon('camera')+'Analyze photo</button>'+
-    '<p class="muted">Analyze photo sends your photo and notes to OpenAI for an estimate. Review the result before saving.</p>'+
-    (!syncConnection?.key?'<p class="muted">Connect your private Device sync key to enable the scanner.</p><button type="button" class="quiet" data-action="sync">Connect scanner</button>':'')+
+    '<p class="muted">Analyze photo sends your photo and notes through your Vercel backend to OpenAI for an estimate. Review the result before saving.</p>'+
+    (!scannerConnection?.key?'<p class="muted">Set up your Vercel scanner before choosing a photo.</p><button type="button" class="quiet" data-action="scanner-settings">Scanner settings</button>':'')+
     '</div></details><details class="food-scan"'+(method==='barcode'?' open':'')+'><summary>Barcode lookup</summary><div class="food-scan-body">'+
     '<div class="food-barcode"><label>Barcode<input name="barcode" inputmode="numeric" maxlength="14" placeholder="Digits on the package"></label>'+
     '<button type="button" class="quiet" data-food-lookup="barcode">Look up barcode</button></div>'+
     '<label>Or photograph the barcode<input name="barcode-photo" type="file" accept="image/*" capture="environment"></label>'+
-    (!syncConnection?.key?'<p class="muted">Connect Device sync to enable photo and barcode lookups. <button type="button" class="quiet" data-action="sync">Device sync</button></p>':'')+
+    (!scannerConnection?.key?'<p class="muted">Connect your Vercel scanner to enable photo and barcode lookups. <button type="button" class="quiet" data-action="scanner-settings">Scanner settings</button></p>':'')+
     '</div></details>'+
     '<details class="food-scan"><summary>Quick foods</summary><div class="food-scan-body"><p class="muted">Starting estimates. Adjust amounts and nutrition for your recipe.</p>'+
     '<div class="food-presets">'+quickFoods.map(([name],index)=>'<button type="button" class="quiet" data-food-preset="'+index+'">'+clean(name)+'</button>').join('')+
@@ -291,8 +291,8 @@ async function withFoodImage(file,read) {
 async function lookupFood(form,kind) {
   if (!form||form.dataset.busy) return;
   const status=form.querySelector('[data-food-status]');
-  if (!syncConnection?.key) {
-    status.textContent='Connect Device sync to use this lookup, or enter the values manually.';
+  if (!scannerConnection?.key) {
+    status.textContent='Open Scanner settings to connect your Vercel backend, or enter the values manually.';
     status.scrollIntoView({block:'nearest'});
     return;
   }
@@ -308,7 +308,7 @@ async function lookupFood(form,kind) {
       notes:form.elements['meal-notes'].value.trim(),
       image:photoDrafts.get(form)?.encoded??await resizedMealPhoto(form.elements['meal-photo'].files[0]||form.elements['meal-gallery'].files[0])
     }:{action:'food-barcode',barcode:form.elements.barcode.value.trim()};
-    const result=await syncRequest(syncConnection.key,request);
+    const result=await scannerRequest(scannerConnection,request);
     if (!dialog.open||!dialog.contains(form)) return;
     if (kind==='photo'&&photoDrafts.get(form)!==photoVersion) { status.textContent='The photo changed. Analyze the selected photo again.'; return; }
     if (!Array.isArray(result.items)||!result.items.length) throw new Error('No foods were found. Enter the values manually.');
